@@ -47,7 +47,7 @@ def annotations(path: str, cache: Path | None = None) -> pd.DataFrame:
     """Target and pathway labels per drug. Reading them out of the h5ad takes minutes, so cache."""
     cache = Path(cache) if cache else REPO / "results" / "standard" / "diagnose" / "drug_annotations.csv"
     if cache.exists():
-        return pd.read_csv(cache).set_index("drug")
+        return pd.read_csv(cache, keep_default_na=False).set_index("drug")  # "None" labels stay strings
     import anndata as ad
     o = ad.read_h5ad(path, backed="r").obs
     o = o[o["control"].astype(int) == 0]
@@ -124,7 +124,7 @@ def representations(drugs: list[str], mol_path: str, smiles_path: str, ann: pd.D
     # RDKit finds Givinostat's), so a view that carries all three is worth its own arm
     reps["structure3"] = np.hstack([whiten(E, 32), reps["rdkit"], whiten(reps["morgan"], 64)])
     for name, col in (("target", "target"), ("pathway2", "pathway2")):
-        lab = ann.loc[drugs, col].to_numpy()
+        lab = ann.loc[drugs, col].fillna("NA").astype(str).to_numpy()
         cats = sorted(set(lab))
         reps[name] = np.eye(len(cats))[[cats.index(x) for x in lab]]
     # structure plus the annotated target: the HSP90 pair has no structural analogue in training
@@ -321,7 +321,7 @@ def main(argv=None):
     else:
         sh = shift_table(data)
         np.savez_compressed(cache, **sh)
-    ann = annotations(a.file)
+    ann = annotations(a.file, Path(a.root) / "diagnose" / "drug_annotations.csv")
     drugs = sorted(set(sh["drug"]))
     reps = representations(drugs, a.molecules, a.smiles, ann)
     print({k: np.shape(v) for k, v in reps.items()}, flush=True)

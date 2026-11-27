@@ -46,3 +46,36 @@ slurm/tahoe/submit.sh STAGES="genes build" HVG_MODE=pooled   # redraw genes from
 ```
 
 `qos_cpu` allows 10 submitted jobs per user (array tasks count), so `extract` is 2 array tasks × 12 workers.
+
+## Benchmark (the standard pipeline on the subset)
+
+`sciplex_tahoe.prep` writes the subset in chemCPA's file layout, so `sciplex_standard` (teacher2, Ours,
+the DOLORIS port, scoring) runs on it unchanged, with every path passed explicitly
+(`/zfsauton/scratch/yixiz/tahoe100m/subset_v1/tahoe_bench.h5ad`, split `configs/tahoe_bench_split_v1.json`,
+results `results/tahoe/bench/`).
+
+- **Cells:** at most 200 per training condition and 300 per held-out condition (seeded), all DMSO cells
+  (1,389,538 in total).
+- **Plate-matched controls.** On this subset a plate's DMSO mean sits a median 0.051 (RMS over genes) from
+  its line's DMSO mean, ~5× the sampling error of a plate mean, and makes up a median 48% of a condition's
+  line-matched shift (`results/tahoe/bench/diagnose/plate_effect.json`). So each condition's control
+  population is its cell line on its majority plate, written as `cell_type = "<line>@<plate>"`: everywhere
+  the standard code matches controls by `cell_type` (CellFlow pairs, generation sources, the teacher's mean
+  shifts, DOLORIS's control inversion, the vehicle reference) it is then plate-matched. Two code changes
+  apply only to such labels: teacher2 still groups by (cell line, dose), and Ours encodes the label as line
+  one-hot + plate one-hot.
+- **DEGs** (DE20/DE40): top 50 by |Welch t| against the plate-matched DMSO cells.
+- **Dropped drugs:** Sacubitril/Valsartan and Verteporfin have no structure in the release (both train-only).
+  "Erdafitinib " and "Selinexor " carry a trailing space in sample_metadata; prep looks their SMILES up by
+  the stripped name.
+- **Ours arm:** structure only. With annotations allowed the teacher still chose `structure3` (Uni-Mol + RDKit
+  + Morgan; leave-one-drug-out error 0.862 of "no effect", against 0.881 for MOA and 0.896 for target), so an
+  annotation arm would be identical. This is the like-for-like comparison with DOLORIS.
+- **GPU nodes:** the CellFlow environment runs on RTX 2080 Ti nodes; on a V100 node (gpu21) JAX could not
+  load cuSPARSE and fell back to CPU. The DOLORIS port (PyTorch) runs on V100.
+
+```bash
+slurm/tahoe/submit.sh STAGES="prep spec embed teacher2 ours"     # then doloris on its own (debug/legacy QoS)
+slurm/tahoe/submit.sh STAGES="score report" AFTER=<ours>:<doloris>
+slurm/tahoe/submit.sh STAGES=report                              # redraw the tables from saved scores
+```

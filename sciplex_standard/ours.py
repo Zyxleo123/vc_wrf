@@ -59,6 +59,22 @@ def latent_basis(data: StdData, spec: dict, mean_dirs: int) -> tuple[np.ndarray,
     return U.astype(np.float32), spec["pca_mean"].astype(np.float32)
 
 
+def cell_type_embeddings(cell_types: list[str]) -> dict:
+    """One-hot cell type; a "<line>@<plate>" control population (sciplex_tahoe.prep) is encoded as line
+    one-hot + plate one-hot, so what is learned about a line is shared across its plates."""
+    if not all("@" in c for c in cell_types):
+        return {c: np.eye(len(cell_types), dtype=np.float32)[i] for i, c in enumerate(cell_types)}
+    lines = sorted({c.split("@")[0] for c in cell_types})
+    plates = sorted({c.split("@")[1] for c in cell_types})
+    out = {}
+    for c in cell_types:
+        l, p = c.split("@")
+        v = np.zeros(len(lines) + len(plates), dtype=np.float32)
+        v[lines.index(l)] = v[len(lines) + plates.index(p)] = 1.0
+        out[c] = v
+    return out
+
+
 def model_data(data: StdData, spec: dict, cfg: dict, root: Path, mol_path: str, teacher: str = "std_autodec.npz"):
     import anndata as ad
     rows = data.train_rows()
@@ -76,7 +92,7 @@ def model_data(data: StdData, spec: dict, cfg: dict, root: Path, mol_path: str, 
     E = ((E - E.mean(0)) / (E.std(0) + 1e-8)).astype(np.float32)
     a.uns["drug_embeddings"] = {d: E[names.index(d)] for d in data.drugs}
     a.uns["drug_embeddings"]["control"] = np.zeros(E.shape[1], dtype=np.float32)
-    a.uns["cell_type_embeddings"] = {c: np.eye(len(data.cell_types), dtype=np.float32)[i] for i, c in enumerate(data.cell_types)}
+    a.uns["cell_type_embeddings"] = cell_type_embeddings(data.cell_types)
     t = np.load(Path(root) / "teacher" / teacher)
     a.uns["teacher_embeddings"] = {str(k): (c / t["scale"]).astype(np.float32) for k, c in zip(t["keys"], t["coef"])}
     a.uns["teacher_embeddings"]["control"] = np.zeros(t["coef"].shape[1], dtype=np.float32)

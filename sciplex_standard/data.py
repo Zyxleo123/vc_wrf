@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -30,8 +31,9 @@ import pandas as pd
 
 REPO = Path(__file__).resolve().parents[1]
 DEFAULT_FILE = "/zfsauton/scratch/yixiz/sciplex3/chemcpa/sciplex_complete_middle_subset.h5ad"
-SPLIT_FILE = REPO / "configs" / "standard_split_v1.json"
-SPEC_DIR = REPO / "artifacts" / "standard_spec_v1"
+# Overridable so the same code serves another dataset written in this layout (sciplex_tahoe.prep).
+SPLIT_FILE = Path(os.environ.get("STD_SPLIT_FILE") or REPO / "configs" / "standard_split_v1.json")
+SPEC_DIR = Path(os.environ.get("STD_SPEC_DIR") or REPO / "artifacts" / "standard_spec_v1")
 OOD_DRUGS = ["Dacinostat", "Givinostat", "Belinostat", "Hesperadin", "Quisinostat", "Alvespimycin", "Tanespimycin",
              "TAK-901", "Flavopiridol"]
 TEST_PROB, VAL_FRAC, SEED = 0.3, 0.1, 0
@@ -62,7 +64,12 @@ def read_obs(path: str) -> tuple[pd.DataFrame, list[str], dict, object]:
         "control": ctrl,
     })
     obs["dose_nM"] = obs["dose_val"] * DOSE_NM
-    return obs, [str(g) for g in a.var_names], a.uns["lincs_DEGs"], a
+    genes = [str(g) for g in a.var_names]
+    if "lincs_DEGs" in a.uns:
+        degs = a.uns["lincs_DEGs"]
+    else:  # sciplex_tahoe.prep: condition keys may hold "/", so DEGs are stored as keys + column indices
+        degs = {str(k): [genes[i] for i in row] for k, row in zip(a.uns["deg_keys"], a.uns["deg_gene_idx"])}
+    return obs, genes, degs, a
 
 
 class StdData:
@@ -85,7 +92,9 @@ class StdData:
                                   "dose_nM": g.dose_nM.first(), "n_cells": g.size(), "split": g.split.first()})
         self.cell_types = sorted(self.obs.cell_type.unique())
         self.drugs = sorted(self.obs.loc[~self.obs.control, "drug"].unique())
-        self._idx = {k: np.flatnonzero(m) for k, m in ((k, (self.obs.key == k).to_numpy()) for k in self.cond.index)}
+        treated = self.obs.index[~self.obs.control.to_numpy()]
+        pos = pd.Series(np.arange(len(self.obs)), index=self.obs.index)
+        self._idx = {k: np.sort(pos[v].to_numpy()) for k, v in self.obs.loc[treated].groupby("key").groups.items()}
         self._ctrl = {c: np.flatnonzero((self.obs.control & (self.obs.cell_type == c)).to_numpy()) for c in self.cell_types}
 
     def idx(self, key: str) -> np.ndarray:

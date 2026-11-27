@@ -37,4 +37,20 @@ export HVG_MODE="${HVG_MODE:-per_line}"
 export SPLIT_FILE="${SPLIT_FILE:-$REPO/configs/tahoe_split_v1.json}"
 export TAHOE_OUT="${TAHOE_OUT:-$TAHOE_DATA/subset_v1}"
 export STAGES="${STAGES:-keep extract genes split build}"
+
+# --- benchmark on the subset (the standard pipeline, sciplex_standard, run on a chemCPA-layout file) ---
+export CELLFLOW_VENV="${CELLFLOW_VENV:-/zfsauton/scratch/yixiz/envs/cellflow}"
+export UNIMOL_VENV="${UNIMOL_VENV:-/zfsauton/scratch/yixiz/envs/unimol}"
+export UNIMOL_WEIGHTS="${UNIMOL_WEIGHTS:-/zfsauton/scratch/yixiz/envs/unimol_weights}"
+export BENCH_FILE="${BENCH_FILE:-$TAHOE_OUT/tahoe_bench.h5ad}"
+export BENCH_ROOT="${BENCH_ROOT:-$TAHOE_ROOT/bench}"
+export STD_SPLIT_FILE="${STD_SPLIT_FILE:-$REPO/configs/tahoe_bench_split_v1.json}"
+export STD_SPEC_DIR="${STD_SPEC_DIR:-$BENCH_ROOT/spec}"
+export SEEDS="${SEEDS:-0 1 2}"
+export FIT_GROUPS="${FIT_GROUPS:-0,1,2}"   # DOLORIS seeds per GPU job (debug QoS: 2 submitted jobs per user)
+# Ours arms: tag:teacher-representation. Structure only: with annotations allowed ("all") the teacher still
+# chose a structure view (structure3; target / MOA scored worse), so an annotation arm would be identical.
+export ARMS="${ARMS:-ours_v2s:structure}"
+export BENCH_SPLITS="${BENCH_SPLITS:-val test ood}"
+export GPU_FLAGS="${GPU_FLAGS:-}"
 export AFTER="${AFTER:-}"

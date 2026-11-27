@@ -192,7 +192,9 @@ def build(sh: dict, reps: dict, rep_name: str) -> dict:
     S = sh["shift"].astype(np.float64)
     keys = [str(k) for k in sh["keys"]]
     drug_i = np.array([d_of[d] for d in sh["drug"]])
-    group = np.array([f"{c}|{d:g}" for c, d in zip(sh["cell_type"], sh["dose_nM"])])
+    # group by cell line and dose. A cell_type of the form "<line>@<plate>" (sciplex_tahoe.prep) is a
+    # plate-matched control population; the shifts are already taken against it, so plates pool by line.
+    group = np.array([f"{str(c).split('@')[0]}|{d:g}" for c, d in zip(sh["cell_type"], sh["dose_nM"])])
     is_train = sh["split"] == "train"
 
     V = np.linalg.svd(S[is_train], full_matrices=False)[2][:K_BASIS]       # basis from training shifts only
@@ -310,7 +312,7 @@ def main(argv=None):
         cache.parent.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(cache, **sh)
     sh = {k: (v.astype(str) if v.dtype.kind in "OU" else v) for k, v in sh.items()}
-    ann = annotations(a.file)
+    ann = annotations(a.file, Path(a.root) / "diagnose" / "drug_annotations.csv")
     drugs = sorted(set(sh["drug"]))
     reps = representations(drugs, a.molecules, a.smiles or str(root / "smiles.csv"), ann)
     # which molecular view: chosen by the leave-one-drug-out error over the TRAINING drugs only,
