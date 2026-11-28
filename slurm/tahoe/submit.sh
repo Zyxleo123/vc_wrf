@@ -15,6 +15,7 @@
 #   ours (GPU array: arm)    after teacher2   train + generate, all $SEEDS per arm
 #   doloris (GPU array: seed group) after embed   train + generate
 #   score (CPU array: split) after ours, doloris
+#   calibrate (CPU)  after ours        gamma swept and chosen on val, then <arm>_cal_cv cells for every split
 #   report (CPU)     after score       $BENCH_ROOT/report.md from the saved scores; run alone to redraw
 #
 # usage: slurm/tahoe/submit.sh [VAR=value ...]   e.g. PROBE_SHARDS="0 100"
@@ -28,7 +29,7 @@ logs="$TAHOE_ROOT/logs"
 mkdir -p "$logs" "$TAHOE_ROOT/submissions"
 env_file=$(mktemp "$TAHOE_ROOT/submissions/$(date +%Y%m%d-%H%M%S)-XXXX.env")
 for name in REPO VENV TAHOE_DATA TAHOE_ROOT PROBE_SHARDS LINES CAP CAP_DMSO N_TASKS WORKERS MAX_PARALLEL N_HVG HVG_MODE SPLIT_FILE TAHOE_OUT STAGES AFTER \
-            CELLFLOW_VENV UNIMOL_VENV UNIMOL_WEIGHTS BENCH_FILE BENCH_ROOT STD_SPLIT_FILE STD_SPEC_DIR SEEDS FIT_GROUPS ARMS BENCH_SPLITS; do
+            CELLFLOW_VENV UNIMOL_VENV UNIMOL_WEIGHTS BENCH_FILE BENCH_ROOT STD_SPLIT_FILE STD_SPEC_DIR SEEDS FIT_GROUPS ARMS BENCH_SPLITS REPORT_REF; do
   printf '%s=%q\n' "$name" "${!name}"
 done > "$env_file"
 submit() {
@@ -52,7 +53,8 @@ for stage in $STAGES; do
     teacher2) [[ -n "${id[embed]:-}" ]] && deps=("${id[embed]}") ;;
     ours) for s in teacher2 spec; do [[ -n "${id[$s]:-}" ]] && deps+=("${id[$s]}"); done ;;
     doloris) [[ -n "${id[embed]:-}" ]] && deps=("${id[embed]}") ;;
-    score) for s in ours doloris; do [[ -n "${id[$s]:-}" ]] && deps+=("${id[$s]}"); done ;;
+    calibrate) [[ -n "${id[ours]:-}" ]] && deps=("${id[ours]}") ;;
+    score) for s in ours doloris calibrate; do [[ -n "${id[$s]:-}" ]] && deps+=("${id[$s]}"); done ;;
     report) [[ -n "${id[score]:-}" ]] && deps=("${id[score]}") ;;
     *) echo "unknown stage: $stage" >&2; exit 2 ;;
   esac

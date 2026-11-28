@@ -52,5 +52,6 @@ export FIT_GROUPS="${FIT_GROUPS:-0,1,2}"   # DOLORIS seeds per GPU job (debug Qo
 # chose a structure view (structure3; target / MOA scored worse), so an annotation arm would be identical.
 export ARMS="${ARMS:-ours_v2s:structure}"
 export BENCH_SPLITS="${BENCH_SPLITS:-val test ood}"
+export REPORT_REF="${REPORT_REF:-ours_v2s_cal_cv}"   # paired-table reference in report.md; empty = first arm in $ARMS
 export GPU_FLAGS="${GPU_FLAGS:-}"
 export AFTER="${AFTER:-}"

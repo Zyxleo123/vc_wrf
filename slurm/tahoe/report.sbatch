@@ -11,4 +11,4 @@ REPO_DIR="${SLURM_SUBMIT_DIR:-/zfsauton2/home/yixiz/vc_wrf}"
 source "$REPO_DIR/slurm/tahoe/preamble.sh" "$@"
 
 read -ra arms <<<"$ARMS"
-python -m sciplex_tahoe.report --root "$BENCH_ROOT" --ref "${arms[0]%%:*}"
+python -m sciplex_tahoe.report --root "$BENCH_ROOT" --ref "${REPORT_REF:-${arms[0]%%:*}}"

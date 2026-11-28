@@ -60,7 +60,11 @@ def check(data: StdData, root: Path, method: str, seed: int) -> None:
     src = source_rows(data, seed)
     rng = np.random.default_rng(999)
     cells = read_cells(root / "preds" / method / f"seed_{seed}" / "val.h5ad", data.genes)
-    keys = [k for k in cells if data.cond.dose_nM[k] <= 10]
+    # weakest val conditions: <= 10 nM on sci-Plex3; Tahoe's val holds only 0.5 uM, so fall back to the
+    # lowest dose present in the val file
+    low = max(10.0, min(float(data.cond.dose_nM[k]) for k in cells))
+    keys = [k for k in cells if data.cond.dose_nM[k] <= low + 1e-6]
+    print(f"check seed {seed}: {len(keys)} val conditions at <= {low:g} nM", flush=True)
     for c in data.cell_types:
         ks = [k for k in keys if data.cond.cell_type[k] == c][:15]
         if not ks:

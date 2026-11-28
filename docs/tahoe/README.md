@@ -79,3 +79,24 @@ slurm/tahoe/submit.sh STAGES="prep spec embed teacher2 ours"     # then doloris 
 slurm/tahoe/submit.sh STAGES="score report" AFTER=<ours>:<doloris>
 slurm/tahoe/submit.sh STAGES=report                              # redraw the tables from saved scores
 ```
+
+## Calibration of Ours (`ours_v2s_cal_cv`)
+
+The sci-Plex3 recipe, run by the `calibrate` stage
+(`slurm/tahoe/submit.sh STAGES="calibrate score report"`; the report pairs against `$REPORT_REF`, default `ours_v2s_cal_cv`):
+
+- **Centring:** each generated set is shifted by the full plate-matched DMSO mean minus the mean of the
+  100 control cells it was generated from. Check (`sciplex_standard.centre.check`, val at 0.5 µM, all
+  25 line@plate groups × 3 seeds): the generated mean sits ~0.03 RMS from the reproduced source draw
+  against ~0.07 from another draw of the same size, so the correction targets the right cells. The
+  100-cell draw is ~0.047 RMS off its full DMSO mean.
+- **Marginal zero-rate transport** toward the plate's DMSO zero rate (gene means unchanged), strength gamma.
+  Gamma is chosen on val by a rule fixed in advance (`sciplex_tahoe/pick_gamma.py`: lowest mean over the 10
+  metrics of metric(gamma) / metric(0)), which gives **0.75** (`results/tahoe/bench/diagnose/gamma_ours_v2s.json`).
+
+Centring accounts for the mean-based gains (All RMSE 0.0759 → 0.0588 on held-out dose; transport cannot change
+means); gamma mainly moves the EMD metrics. Calibrated Ours is lower than the DOLORIS port on all 10 metrics on
+both splits, CIs clear of zero; on unseen drugs the DE20/DE40 RMSE margins are small (DE20 +0.005 [+0.001,
++0.010]) and on the strong third DE20 RMSE / E-dist are ties. It beats same-plate vehicle on 9/10; All EMD still
+loses (0.0587 vs 0.0542), so unlike sci-Plex3 the calibration does not close that gap. The centring is not
+applied to DOLORIS, whose generator also starts from a finite control draw.
