@@ -98,5 +98,18 @@ Centring accounts for the mean-based gains (All RMSE 0.0759 → 0.0588 on held-o
 means); gamma mainly moves the EMD metrics. Calibrated Ours is lower than the DOLORIS port on all 10 metrics on
 both splits, CIs clear of zero; on unseen drugs the DE20/DE40 RMSE margins are small (DE20 +0.005 [+0.001,
 +0.010]) and on the strong third DE20 RMSE / E-dist are ties. It beats same-plate vehicle on 9/10; All EMD still
-loses (0.0587 vs 0.0542), so unlike sci-Plex3 the calibration does not close that gap. The centring is not
-applied to DOLORIS, whose generator also starts from a finite control draw.
+loses (0.0587 vs 0.0542), so unlike sci-Plex3 the calibration does not close that gap.
+
+**DOLORIS gets the same treatment (`doloris_bestval_cal_cv`).** Its sampler also starts from 100 control
+cells per line@plate, drawn once per seed (`centre.doloris_source_rows` reproduces the draw). But its cells
+track that draw only weakly (diffusion inversion + a sampled mask pull them toward the population), so the
+centring is scaled by beta, the share of the draw's deviation that reaches the generated mean, fitted on val
+by least squares (`centre.fit_beta`; `CENTRE_BETA=fit`): **0.30** for DOLORIS, **0.99** for Ours (whose full
+correction is therefore the right size). Gamma by the same rule is **0** for DOLORIS (its mask already sets
+the zero pattern; every gamma > 0 is worse on val). Run with
+`slurm/tahoe/submit.sh STAGES="calibrate score report" CAL_METHOD=doloris_bestval CENTRE_BETA=fit`.
+
+Centring improves DOLORIS only slightly (All RMSE 0.0890 → 0.0877 held-out dose, 0.0971 → 0.0959 unseen).
+Calibrated Ours against calibrated DOLORIS: held-out dose lower on 10/10, CIs clear of zero; unseen drugs
+lower on 9/10, DE20 RMSE a tie (+0.003 [−0.001, +0.008]); on the strong third of unseen drugs DE20 RMSE and
+DE20 E-dist are ties, All E-dist, DE20 EMD and MMD² favour Ours.

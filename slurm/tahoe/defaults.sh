@@ -53,5 +53,7 @@ export FIT_GROUPS="${FIT_GROUPS:-0,1,2}"   # DOLORIS seeds per GPU job (debug Qo
 export ARMS="${ARMS:-ours_v2s:structure}"
 export BENCH_SPLITS="${BENCH_SPLITS:-val test ood}"
 export REPORT_REF="${REPORT_REF:-ours_v2s_cal_cv}"   # paired-table reference in report.md; empty = first arm in $ARMS
+export CAL_METHOD="${CAL_METHOD:-}"   # method the calibrate stage corrects; empty = first arm in $ARMS
+export CENTRE_BETA="${CENTRE_BETA:-1}"   # centring scale in calibrate: 1 = full source-draw deviation, or "fit" (on val)
 export GPU_FLAGS="${GPU_FLAGS:-}"
 export AFTER="${AFTER:-}"

@@ -116,7 +116,10 @@ def main(argv=None):
     p.add_argument("--write-gamma", type=float, default=None, help="also write calibrated cells at this gamma")
     p.add_argument("--centre", action="store_true",
                    help="also remove the 100 source cells' deviation from the vehicle mean (control variate), "
-                        "inside the transport so zeros stay zeros; Ours' source draw only")
+                        "inside the transport so zeros stay zeros; the method's own source draw (Ours' or DOLORIS')")
+    p.add_argument("--centre-beta", default="1",
+                   help="scale of the centring: a number, or 'fit' to fit it on val (centre.fit_beta) and write "
+                        "<root>/diagnose/centre_beta_<method>.json")
     p.add_argument("--zero-rate", choices=["vehicle", "mean"], default="vehicle",
                    help="target zero fraction per gene: the vehicle's, or read off the training dropout curve "
                         "at the gene's predicted mean")
@@ -129,8 +132,15 @@ def main(argv=None):
     target = (lambda G, ct: mean_zero_rate(G, curves[ct])) if curves else (lambda G, ct: zr[ct])
     tag = ("" if a.zero_rate == "vehicle" else "_meanzr") + ("_cv" if a.centre else "")
     if a.centre:
-        from .centre import deltas
-        dl = {seed: deltas(data, seed) for seed in a.seeds}
+        from .centre import deltas, fit_beta
+        if a.centre_beta == "fit":
+            fit = fit_beta(data, root, a.method, a.seeds)
+            (out / f"centre_beta_{a.method}.json").write_text(json.dumps(fit, indent=1) + "\n")
+            beta = fit["beta"]
+        else:
+            beta = float(a.centre_beta)
+        print(f"centring {a.method} with beta {beta:.3f}", flush=True)
+        dl = {seed: deltas(data, seed, a.method, beta) for seed in a.seeds}
     delta_of = (lambda seed, k: dl[seed][data.cond.cell_type[k]]) if a.centre else (lambda seed, k: None)
     rows = []
     dest = out / f"calibrate_{a.method}{tag}.jsonl"
