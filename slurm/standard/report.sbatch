@@ -9,4 +9,5 @@ set -euo pipefail
 REPO_DIR="${SLURM_SUBMIT_DIR:-/zfsauton2/home/yixiz/vc_wrf}"
 [[ -f "$REPO_DIR/slurm/standard/preamble.sh" ]] || REPO_DIR=/zfsauton2/home/yixiz/vc_wrf
 source "$REPO_DIR/slurm/standard/preamble.sh" "$@"
-python -m sciplex_standard.evaluate report --root "$STD_ROOT"
+read -ra methods <<<"$SLICE_METHODS"
+python -m sciplex_standard.evaluate report --root "$STD_ROOT" --ref "$SLICE_REF" --methods "${methods[@]}"

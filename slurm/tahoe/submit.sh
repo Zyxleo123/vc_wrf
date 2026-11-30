@@ -14,7 +14,9 @@
 #   teacher2 (CPU)   after embed       condition response embedding v2 per arm in $ARMS
 #   ours (GPU array: arm)    after teacher2   train + generate, all $SEEDS per arm
 #   doloris (GPU array: seed group) after embed   train + generate
-#   score (CPU array: split) after ours, doloris
+#   chemcpa (GPU array: seed)  after spec, embed   chemCPA baseline (Gaussian decoder, Uni-Mol drugs) -> preds/chemcpa
+#   cellflow (GPU array: seed) after spec, embed   plain CellFlow (no response embedding / velocity matching) -> preds/cellflow
+#   score (CPU array: split) after ours, doloris, chemcpa, cellflow, calibrate
 #   calibrate (CPU)  after ours        gamma swept and chosen on val, then <$CAL_METHOD>_cal_cv cells for every split
 #   report (CPU)     after score       $BENCH_ROOT/report.md from the saved scores; run alone to redraw
 #
@@ -53,8 +55,9 @@ for stage in $STAGES; do
     teacher2) [[ -n "${id[embed]:-}" ]] && deps=("${id[embed]}") ;;
     ours) for s in teacher2 spec; do [[ -n "${id[$s]:-}" ]] && deps+=("${id[$s]}"); done ;;
     doloris) [[ -n "${id[embed]:-}" ]] && deps=("${id[embed]}") ;;
+    chemcpa|cellflow) for s in spec embed; do [[ -n "${id[$s]:-}" ]] && deps+=("${id[$s]}"); done ;;
     calibrate) [[ -n "${id[ours]:-}" ]] && deps=("${id[ours]}") ;;
-    score) for s in ours doloris calibrate; do [[ -n "${id[$s]:-}" ]] && deps+=("${id[$s]}"); done ;;
+    score) for s in ours doloris chemcpa cellflow calibrate; do [[ -n "${id[$s]:-}" ]] && deps+=("${id[$s]}"); done ;;
     report) [[ -n "${id[score]:-}" ]] && deps=("${id[score]}") ;;
     *) echo "unknown stage: $stage" >&2; exit 2 ;;
   esac
@@ -67,6 +70,7 @@ for stage in $STAGES; do
     extract) extra=(--array="0-$(( N_TASKS - 1 ))%$MAX_PARALLEL" --output="$logs/%x-%A_%a.out") ;;
     ours) extra=(--array="0-$(( ${#arms[@]} - 1 ))" --output="$logs/%x-%A_%a.out") ;;
     doloris) extra=(--array="0-$(( ${#groups[@]} - 1 ))" --output="$logs/%x-%A_%a.out") ;;
+    chemcpa|cellflow) read -ra seeds <<<"$SEEDS"; extra=(--array="0-$(( ${#seeds[@]} - 1 ))" --output="$logs/%x-%A_%a.out") ;;
     score) extra=(--array="0-$(( ${#bsplits[@]} - 1 ))" --output="$logs/%x-%A_%a.out") ;;
   esac
   [[ -n "$GPU_FLAGS" && ( "$stage" == ours || "$stage" == doloris ) ]] && extra+=($GPU_FLAGS)

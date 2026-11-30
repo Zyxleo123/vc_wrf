@@ -286,11 +286,11 @@ def make_step(solver, aux: dict | None, means: np.ndarray, n_conditions: int = 1
 
     def step(rng, batch):
         source, target = batch["src_cell_data"], batch["tgt_cell_data"]
-        if K == 1:  # sample() batches: add the condition axis, keeping the published random stream
+        if source.ndim == 2:  # sample() batches: add the condition axis, keeping the published random stream
             source, target = source[None], target[None]
             indices = jnp.asarray([batch["target_idx"]])
-        else:
-            indices = jnp.asarray(batch["target_idx"])
+        else:  # sample_many() batches already carry it, (K, n, genes), also when K = 1
+            indices = jnp.asarray(batch["target_idx"]).reshape(-1)
         rng_resample, rng_time, rng_step, rng_noise = jax.random.split(rng, 4)
         size = K * source.shape[1]
         time = solver.time_sampler(rng_time, size)

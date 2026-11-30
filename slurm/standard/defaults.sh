@@ -26,5 +26,9 @@ export SEEDS="${SEEDS:-0 1 2}"
 # Seeds run in one GPU job, comma-separated, groups separated by spaces (one seed per legacy job by default).
 export FIT_GROUPS="${FIT_GROUPS:-$SEEDS}"
 export SPLITS="${SPLITS:-test ood val}"
-export STAGES="${STAGES:-prep embed teacher ours doloris score report}"
+export STAGES="${STAGES:-prep embed teacher ours doloris score slices report}"
 export AFTER="${AFTER:-}"
+# Added report sections (sciplex_standard.slices): splits to extract, reference arm, arms shown.
+export SLICE_SPLITS="${SLICE_SPLITS:-test ood}"
+export SLICE_REF="${SLICE_REF:-ours_v2_cal_cv}"
+export SLICE_METHODS="${SLICE_METHODS:-doloris_bestval ours_v2s ours_v2s_cal_cv ours_v2_cal_cv}"

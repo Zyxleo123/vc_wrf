@@ -11,7 +11,10 @@ Predictions: <root>/preds/<method>/seed_<s>/<split>.h5ad, obs["condition"] = cov
 var_names = genes (any order).
 
 usage: python -m sciplex_standard.evaluate score --split test
-       python -m sciplex_standard.evaluate report
+       python -m sciplex_standard.evaluate report [--ref ARM] [--methods ARM ...]
+
+The report also appends sciplex_standard.slices' sections (mean-level metrics, held-out-dose slice)
+when its `extract` stage has written their rows.
 """
 from __future__ import annotations
 
@@ -104,7 +107,7 @@ def table(df: pd.DataFrame, methods: list[str], labels: dict, paper: dict | None
     return out
 
 
-def report(root: Path) -> None:
+def report(root: Path, ref: str = "ours_v2_cal_cv", methods: list[str] | None = None) -> None:
     paper = json.loads(PAPER.read_text())
     md = ["# Standard sci-Plex3 benchmark (chemCPA data, DOLORIS protocol)", "",
           "Mean ± SD over conditions, each condition averaged over seeds; lower is better. 100 generated cells per "
@@ -137,6 +140,8 @@ def report(root: Path) -> None:
                     cells.append(f"{s['delta_mean']:+.4f} [{s['ci95_low']:+.4f}, {s['ci95_high']:+.4f}] {s['n_win']}/{s['n_conditions']}")
                 md.append(f"| {c} | " + " | ".join(cells) + " |")
             md.append("")
+    from .slices import report_lines  # mean-level metrics and the held-out-dose slice, when extracted
+    md += report_lines(root, ref, methods or [ref])
     out = root / "report.md"
     out.write_text("\n".join(md) + "\n")
     print("\n".join(md))
@@ -148,11 +153,14 @@ def main(argv=None):
     p.add_argument("--split", choices=["val", "test", "ood"], default="test")
     p.add_argument("--root", default=str(ROOT))
     p.add_argument("--file", default=DEFAULT_FILE)
+    p.add_argument("--ref", default="ours_v2_cal_cv", help="report: reference arm of the added sections")
+    p.add_argument("--methods", nargs="+", default=["doloris_bestval", "ours_v2s", "ours_v2s_cal_cv", "ours_v2_cal_cv"],
+                   help="report: arms shown in the added sections")
     a = p.parse_args(argv)
     if a.stage == "score":
         score(a.split, Path(a.root), a.file)
     else:
-        report(Path(a.root))
+        report(Path(a.root), a.ref, a.methods)
 
 
 if __name__ == "__main__":
