@@ -75,6 +75,12 @@ def cell_type_embeddings(cell_types: list[str]) -> dict:
     return out
 
 
+def condition_covariates(cfg: dict) -> list[str]:
+    """Condition inputs: Ours uses drug, dose and the condition response embedding ("teacher"); a config
+    with "covariates": ["drug", "dose"] is plain CellFlow (configs/standard_cellflow_v1.json)."""
+    return list(cfg.get("covariates", ["drug", "dose", "teacher"]))
+
+
 def model_data(data: StdData, spec: dict, cfg: dict, root: Path, mol_path: str, teacher: str = "std_autodec.npz"):
     import anndata as ad
     rows = data.train_rows()
@@ -93,9 +99,10 @@ def model_data(data: StdData, spec: dict, cfg: dict, root: Path, mol_path: str, 
     a.uns["drug_embeddings"] = {d: E[names.index(d)] for d in data.drugs}
     a.uns["drug_embeddings"]["control"] = np.zeros(E.shape[1], dtype=np.float32)
     a.uns["cell_type_embeddings"] = cell_type_embeddings(data.cell_types)
-    t = np.load(Path(root) / "teacher" / teacher)
-    a.uns["teacher_embeddings"] = {str(k): (c / t["scale"]).astype(np.float32) for k, c in zip(t["keys"], t["coef"])}
-    a.uns["teacher_embeddings"]["control"] = np.zeros(t["coef"].shape[1], dtype=np.float32)
+    if "teacher" in condition_covariates(cfg):
+        t = np.load(Path(root) / "teacher" / teacher)
+        a.uns["teacher_embeddings"] = {str(k): (c / t["scale"]).astype(np.float32) for k, c in zip(t["keys"], t["coef"])}
+        a.uns["teacher_embeddings"]["control"] = np.zeros(t["coef"].shape[1], dtype=np.float32)
     U, centre = latent_basis(data, spec, int(cfg["latent"]["mean_dirs"]))
     a.obsm["X_latent"] = ((a.X - centre) @ U.T).astype(np.float32)
     a.uns["latent"] = {"basis": U, "centre": centre, "decode": cfg["latent"]["decode"]}
@@ -108,9 +115,11 @@ def build(train, cfg: dict, seed: int):
     from cellflow.utils import match_linear
 
     cf = CellFlow(train, solver="otfm")
-    covariates = {"drug": ("drug",), "dose": ("log_dose",), "teacher": ("teacher_key",)}
+    known = {"drug": ("drug",), "dose": ("log_dose",), "teacher": ("teacher_key",)}
+    covariates = {k: known[k] for k in condition_covariates(cfg)}
+    reps = {k: v for k, v in {"drug": "drug_embeddings", "teacher": "teacher_embeddings"}.items() if k in covariates}
     cf.prepare_data(sample_rep="X_latent", control_key="is_control", perturbation_covariates=covariates,
-                    perturbation_covariate_reps={"drug": "drug_embeddings", "teacher": "teacher_embeddings"},
+                    perturbation_covariate_reps=reps,
                     sample_covariates=["cell_type"], sample_covariate_reps={"cell_type": "cell_type_embeddings"},
                     split_covariates=["cell_type"], max_combination_length=1)
     schedule = optax.warmup_cosine_decay_schedule(init_value=1e-5, peak_value=cfg["learning_rate_peak"],
@@ -177,10 +186,11 @@ def val_mmd(data: StdData, spec: dict, cells: dict) -> float:
     return float(np.mean(vals))
 
 
-def train(seed: int, root: Path, path: str, mol_path: str, tag: str = "ours", teacher: str = "std_autodec.npz") -> None:
+def train(seed: int, root: Path, path: str, mol_path: str, tag: str = "ours", teacher: str = "std_autodec.npz",
+          config: Path = CONFIG) -> None:
     import jax
 
-    cfg = json.loads(CONFIG.read_text())
+    cfg = json.loads(Path(config).read_text())
     out = root / "runs" / tag / f"seed_{seed}"
     done = out / "training_complete.json"
     if done.exists():
@@ -189,15 +199,15 @@ def train(seed: int, root: Path, path: str, mol_path: str, tag: str = "ours", te
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    shutil.copyfile(CONFIG, out / "config.json")
+    shutil.copyfile(config, out / "config.json")
     if not any(d.platform == "gpu" for d in jax.devices()):
         raise SystemExit(f"no GPU visible to JAX: {jax.devices()}")
     data, spec = StdData(path), load_spec()
     train_ad = model_data(data, spec, cfg, root, mol_path, teacher)
     cf, schedule = build(train_ad, cfg, seed)
     sampler = make_sampler(cf, cfg["batch_size"])
-    K = int(cfg["conditions_per_batch"])
-    step_fn = make_step(cf.solver, cfg["aux"], target_means(cf), K)
+    K = int(cfg.get("conditions_per_batch", 1))
+    step_fn = make_step(cf.solver, cfg.get("aux"), target_means(cf), K)
     val_keys = data.keys("val")
     steps, checks = int(cfg["training_steps"]), set(cfg["validation_steps"])
     rng_np, rng_jax = np.random.default_rng(seed), jax.random.PRNGKey(seed)
@@ -225,7 +235,7 @@ def train(seed: int, root: Path, path: str, mol_path: str, tag: str = "ours", te
                 (out / "selected.json").write_text(json.dumps({"step": step, "val_mmd2": mmd}, indent=1) + "\n")
     save_params(cf, out / "final_params.msgpack")
     done.write_text(json.dumps({"seed": seed, "steps": steps, "seconds": time.monotonic() - start,
-                                "config_sha256": sha256(CONFIG), "job": os.environ.get("SLURM_JOB_ID"),
+                                "config_sha256": sha256(config), "job": os.environ.get("SLURM_JOB_ID"),
                                 "host": os.uname().nodename}, indent=1) + "\n")
     print("TRAINING_COMPLETE", seed, flush=True)
 
@@ -269,9 +279,10 @@ def main(argv=None):
     p.add_argument("--root", default=str(ROOT))
     p.add_argument("--tag", default="ours", help="run and prediction directory name")
     p.add_argument("--teacher", default="std_autodec.npz", help="condition response embedding file under <root>/teacher")
+    p.add_argument("--config", default=str(CONFIG), help="training config (copied into the run; generate reads the copy)")
     a = p.parse_args(argv)
     if a.stage == "train":
-        train(a.seed, Path(a.root), a.file, a.molecules, a.tag, a.teacher)
+        train(a.seed, Path(a.root), a.file, a.molecules, a.tag, a.teacher, Path(a.config))
     else:
         generate_all(a.seed, Path(a.root), a.file, a.molecules, tag=a.tag, teacher=a.teacher)
 

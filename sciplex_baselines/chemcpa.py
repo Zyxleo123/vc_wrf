@@ -321,7 +321,7 @@ class SumLoss:
         return sum(part() for part in self.parts)
 
 
-def make_model(n_inputs, fingerprints, config, seed, device, n_outputs=None):
+def make_model(n_inputs, fingerprints, config, seed, device, n_outputs=None, num_covariates=(1,)):
     # Upstream randomizes hyperparameters when seed != 0 unless a complete dict
     # is supplied. Hold architecture/optimizer settings fixed across seeds.
     hparams = dict(ComPert.defaults())
@@ -333,7 +333,7 @@ def make_model(n_inputs, fingerprints, config, seed, device, n_outputs=None):
     seed_all(seed)
     embedding = torch.nn.Embedding.from_pretrained(torch.as_tensor(fingerprints), freeze=True)
     model = ComPert(
-        num_genes=n_inputs, num_drugs=len(fingerprints), num_covariates=[1],
+        num_genes=n_inputs, num_drugs=len(fingerprints), num_covariates=list(num_covariates),
         drug_embeddings=embedding, device=str(device), seed=seed,
         doser_type="amortized", decoder_activation="linear", hparams=hparams,
         use_drugs_idx=True, loss_ae=config["likelihood"], num_outputs=n_outputs,
