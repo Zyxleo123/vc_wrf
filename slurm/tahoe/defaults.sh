@@ -55,5 +55,6 @@ export BENCH_SPLITS="${BENCH_SPLITS:-val test ood}"
 export REPORT_REF="${REPORT_REF:-ours_v2s_cal_cv}"   # paired-table reference in report.md; empty = first arm in $ARMS
 export CAL_METHOD="${CAL_METHOD:-}"   # method the calibrate stage corrects; empty = first arm in $ARMS
 export CENTRE_BETA="${CENTRE_BETA:-1}"   # centring scale in calibrate: 1 = full source-draw deviation, or "fit" (on val)
+export SPB_METHODS="${SPB_METHODS:-ours_v2s ours_v2s_cal_cv doloris_bestval doloris_bestval_cal_cv chemcpa cellflow vehicle trainmean}"   # scored in scPerturBench metrics
 export GPU_FLAGS="${GPU_FLAGS:-}"
 export AFTER="${AFTER:-}"
