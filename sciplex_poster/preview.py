@@ -47,7 +47,7 @@ def text(d, x, y, width, s, size, lh, bold=False, color=(0, 0, 0), draw=True, bu
     return len(lines) * size * lh
 
 
-H2 = 150  # section heading block: section name, takeaway line, red rule
+H2 = 95  # section heading block: section name, red rule
 
 
 def centred(d, x, w, y, s, f, color):
@@ -57,10 +57,9 @@ def centred(d, x, w, y, s, f, color):
     d.text((x + (w - tw) / 2, y), s, font=f, fill=color)
 
 
-def h2(d, x, y, w, name, line):
-    """Section heading, centred: the section's name large in red, its one-line takeaway smaller below."""
+def h2(d, x, y, w, name):
+    """Section heading, centred: the section's name large in red over a red rule."""
     centred(d, x, w, y, name, font(60, True), RED)
-    centred(d, x, w, y + 60 * 1.15 + 8, line, font(36), GREY)
     d.rectangle([x, y + H2 - 5, x + w, y + H2], fill=RED)
     return H2
 
@@ -91,11 +90,14 @@ d = ImageDraw.Draw(img)
 d.rectangle([0, 0, W, HEADER], fill=RED)
 d.rectangle([0, HEADER - 10, W, HEADER], fill=DARK_RED)
 # title block centred on the poster's midline; CMU wordmark (white, from brand.cmu.edu) at the right
-ty = 40
+ty = 24
 for ln in ["Population-Aware Flow Matching for Single-Cell", "Drug Responses at Unseen Doses and Drugs"]:
-    centred(d, 0, W, ty, ln, font(88, True), "white")
-    ty += 88 * 1.08
-centred(d, 0, W, ty + 14, "Yixi Zhao, Aditya Motwani, Yujue Wang   ·   Carnegie Mellon University", font(36), "white")
+    centred(d, 0, W, ty, ln, font(80, True), "white")
+    ty += 80 * 1.08
+ty += 10
+for ln in ["Yixi Zhao, Aditya Motwani, Yujue Wang", "Carnegie Mellon University"]:
+    centred(d, 0, W, ty, ln, font(34), "white")
+    ty += 34 * 1.25
 logo = Image.open(FIG + "cmu_wordmark_white.png")
 lh = 200
 logo = logo.resize((round(logo.width * lh / logo.height), lh), Image.LANCZOS)
@@ -103,8 +105,8 @@ img.paste(logo, (W - 72 - logo.width, (HEADER - 10 - lh) // 2), logo)
 
 # left column: motivation (task + evidence), then method A and B ----------------------------------
 x, w = 72, 1384
-y = BODY_TOP + h2(d, x, BODY_TOP, w, "Motivation", "Generators lose to a learning-free baseline") + 28
-y += text(d, x, y, w, "Task: from control cells, generate the cells of a condition never measured: an unseen dose or an unseen drug.", 36, 1.4)
+y = BODY_TOP + h2(d, x, BODY_TOP, w, "Motivation") + 28
+y += text(d, x, y, w, "Task: Starting from control cells, generate the cells for a dose or drug that was never measured.", 36, 1.4)
 
 
 def rule(y):
@@ -117,7 +119,9 @@ y = rule(y)
 y += fig_block(img, d, x, y, w, None, "Pooling the cells of the two neighbouring doses beats every generator",
                "00_motivation.png")
 y += 56
-y += h2(d, x, y, w, "Method", "Learn each condition as a whole") + 28
+y += h2(d, x, y, w, "Method") + 28
+y += text(d, x, y, w, "Idea: Learn each condition as a whole.", 36, 1.4)
+y = rule(y)
 for i, (title, eq, eqf, mat, matf) in enumerate([
         ("A. A condition’s average response is 20 numbers", "m3_eq_embedding.png", 0.70, "m1_embedding_matrices.png", 0.52),
         ("B. Single cells are noisy; their average is the response", "m4_eq_grouped.png", 0.70, "m2_grouped_velocity.png", 0.48)]):
@@ -134,19 +138,18 @@ cols = [(gx + 3 + 40, 1457), (gx + 1540 + 3 + 40, 1457)]
 for cx in (gx, gx + 1540):
     d.rectangle([cx, BODY_TOP, cx + 2, BODY_BOTTOM - 20], fill=RULE)
 y = BODY_TOP
-for (cx, cw), (name, line) in zip(cols, [("Result 1: Unseen doses", "Generated cells now follow the dose"),
-                                         ("Result 2: Unseen drugs", "Ahead on all genes; modest on the top DE genes")]):
-    h2(d, cx, y, cw, name, line)
+for (cx, cw), name in zip(cols, ["Result 1: Unseen doses", "Result 2: Unseen drugs"]):
+    h2(d, cx, y, cw, name)
 y += H2 + 28
 FRAC = 0.90  # metric plots: share of the column width (case studies use the full width)
 rows = [
-    [("Main", "Ours carries 85% of the dose response (CellFlow 50%)", "01_dose_gain.png", FRAC),
+    [("Main", "Ours carries 85% of the dose response", "01_dose_gain.png", FRAC),
      ("Main", "Lowest error of all retrained models on all 9 metrics", "07_sciplex_unseen_drugs.png", FRAC)],
     [("Case study", "CUDC-907 at a held-out 100 nM: Ours lands on the cells", "12_case_dose.png", 1.0),
-     ("Case study", "Tanespimycin in K562: baselines stay near vehicle", "12_case_drug.png", 1.0)],
-    [("Per-metric breakdown", "Best generator on 7 of 12 metrics, not on DE genes", "03_heldout_dose_metrics.png", FRAC),
-     ("Second dataset", "Tahoe-100M: lowest on 7 of 10, not DE-gene RMSE", "09_tahoe_unseen_drugs.png", 0.96)],
-    [("Second dataset", "Tahoe-100M: lowest of all four models on all 10 metrics", "08_tahoe_heldout_dose.png", 0.90),
+     ("Case study", "Tanespimycin in K562: Baselines stay near vehicle", "12_case_drug.png", 1.0)],
+    [("Per-metric breakdown", "Best generator on 7/12 metrics", "03_heldout_dose_metrics.png", FRAC),
+     ("Second dataset", "Tahoe-100M: Lowest on 7/10 metrics", "09_tahoe_unseen_drugs.png", 0.96)],
+    [("Second dataset", "Tahoe-100M: Lowest of all four models on all 10 metrics", "08_tahoe_heldout_dose.png", 0.90),
      None],
 ]
 take = ["Real cells from neighbouring doses beat every existing generator, on every metric.",
@@ -165,11 +168,8 @@ for r, row in enumerate(rows):
         if b is not None:
             hs.append(fig_block(img, d, cx, y, cw, *b))
         else:  # takeaways in the free slot
-            ty = y - 30
-            d.rectangle([cx, ty, cx + cw, ty + 5], fill=RED)
-            ty += 5 + 22
-            d.text((cx, ty), "Takeaways", font=font(44, True), fill=RED)
-            ty += 44 * 1.2 + 16
+            ty = y + 26  # new section in the column, as Method in the left column: heading over a red rule
+            ty += h2(d, cx, ty, cw, "Takeaways") + 28
             for t in take:
                 ty += text(d, cx, ty, cw, t, 36, 1.4, bullet=True) + 16
             hs.append(ty - y)
