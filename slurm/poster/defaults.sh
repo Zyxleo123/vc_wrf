@@ -18,3 +18,4 @@ export POSTER_ONLY="${POSTER_ONLY:-}"                      # space-separated fig
 export POSTER_STD_OURS="${POSTER_STD_OURS:-ours_v2_cal_cv}" # sci-Plex 3 benchmark arm (ours_v2s_cal_cv = structure only)
 export POSTER_TAHOE_OURS="${POSTER_TAHOE_OURS:-ours_v2s_cal_cv}"
 export POSTER_TAHOE_DOLORIS="${POSTER_TAHOE_DOLORIS:-doloris_bestval_cal_cv}"
+export POSTER_TAHOE_TRAINMEAN="${POSTER_TAHOE_TRAINMEAN:-trainmean}"   # grey reference on 08/09 (drawn if scored)

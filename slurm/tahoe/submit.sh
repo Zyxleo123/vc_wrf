@@ -16,8 +16,11 @@
 #   doloris (GPU array: seed group) after embed   train + generate
 #   chemcpa (GPU array: seed)  after spec, embed   chemCPA baseline (Gaussian decoder, Uni-Mol drugs) -> preds/chemcpa
 #   cellflow (GPU array: seed) after spec, embed   plain CellFlow (no response embedding / velocity matching) -> preds/cellflow
-#   score (CPU array: split) after ours, doloris, chemcpa, cellflow, calibrate
+#   trainmean (CPU)                  trainMean reference cells -> preds/trainmean (scPerturBench baseline)
+#   score (CPU array: split) after ours, doloris, chemcpa, cellflow, calibrate, trainmean
 #   calibrate (CPU)  after ours        gamma swept and chosen on val, then <$CAL_METHOD>_cal_cv cells for every split
+#   spb (CPU)       after score     scPerturBench / StateXDiff metrics per method in $SPB_METHODS
+#   spb_report (CPU) after spb         $BENCH_ROOT/scperturbench.md (with StateXDiff's Table 1 normalised to baseControl)
 #   report (CPU)     after score       $BENCH_ROOT/report.md from the saved scores; run alone to redraw
 #
 # usage: slurm/tahoe/submit.sh [VAR=value ...]   e.g. PROBE_SHARDS="0 100"
@@ -31,7 +34,7 @@ logs="$TAHOE_ROOT/logs"
 mkdir -p "$logs" "$TAHOE_ROOT/submissions"
 env_file=$(mktemp "$TAHOE_ROOT/submissions/$(date +%Y%m%d-%H%M%S)-XXXX.env")
 for name in REPO VENV TAHOE_DATA TAHOE_ROOT PROBE_SHARDS LINES CAP CAP_DMSO N_TASKS WORKERS MAX_PARALLEL N_HVG HVG_MODE SPLIT_FILE TAHOE_OUT STAGES AFTER \
-            CELLFLOW_VENV UNIMOL_VENV UNIMOL_WEIGHTS BENCH_FILE BENCH_ROOT STD_SPLIT_FILE STD_SPEC_DIR SEEDS FIT_GROUPS ARMS BENCH_SPLITS REPORT_REF CAL_METHOD CENTRE_BETA; do
+            CELLFLOW_VENV UNIMOL_VENV UNIMOL_WEIGHTS BENCH_FILE BENCH_ROOT STD_SPLIT_FILE STD_SPEC_DIR SEEDS FIT_GROUPS ARMS BENCH_SPLITS SPB_METHODS REPORT_REF CAL_METHOD CENTRE_BETA; do
   printf '%s=%q\n' "$name" "${!name}"
 done > "$env_file"
 submit() {
@@ -44,7 +47,7 @@ declare -A id
 for stage in $STAGES; do
   deps=()
   case "$stage" in
-    meta|keep) ;;
+    meta|keep|trainmean) ;;
     extract) [[ -n "${id[keep]:-}" ]] && deps=("${id[keep]}") ;;
     genes) [[ -n "${id[extract]:-}" ]] && deps=("${id[extract]}") ;;
     split) [[ -n "${id[keep]:-}" ]] && deps=("${id[keep]}") ;;
@@ -57,8 +60,10 @@ for stage in $STAGES; do
     doloris) [[ -n "${id[embed]:-}" ]] && deps=("${id[embed]}") ;;
     chemcpa|cellflow) for s in spec embed; do [[ -n "${id[$s]:-}" ]] && deps+=("${id[$s]}"); done ;;
     calibrate) [[ -n "${id[ours]:-}" ]] && deps=("${id[ours]}") ;;
-    score) for s in ours doloris chemcpa cellflow calibrate; do [[ -n "${id[$s]:-}" ]] && deps+=("${id[$s]}"); done ;;
+    score) for s in ours doloris chemcpa cellflow calibrate trainmean; do [[ -n "${id[$s]:-}" ]] && deps+=("${id[$s]}"); done ;;
     report) [[ -n "${id[score]:-}" ]] && deps=("${id[score]}") ;;
+    spb) [[ -n "${id[score]:-}" ]] && deps=("${id[score]}") ;;
+    spb_report) [[ -n "${id[spb]:-}" ]] && deps=("${id[spb]}") ;;
     *) echo "unknown stage: $stage" >&2; exit 2 ;;
   esac
   [[ -n "$AFTER" ]] && deps+=("$AFTER")

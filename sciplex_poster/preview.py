@@ -21,11 +21,11 @@ def font(size, bold=False):
                               int(round(size * WIDTH_FUDGE)))
 
 
-def wrap(d, text, f, width):
+def wrap(d, text, f, width, first=0):
     lines, cur = [], ""
     for w in text.split():
         t = (cur + " " + w).strip()
-        if d.textlength(t, font=f) <= width:
+        if d.textlength(t, font=f) <= width - (first if not lines else 0):
             cur = t
         else:
             lines.append(cur)
@@ -33,23 +33,50 @@ def wrap(d, text, f, width):
     return lines + [cur]
 
 
-def text(d, x, y, width, s, size, lh, bold=False, color=(0, 0, 0), draw=True, bullet=False):
+def text(d, x, y, width, s, size, lh, bold=False, color=(0, 0, 0), draw=True, bullet=False, first=0):
+    """first: extra indent of the first line only (room for a tag drawn before it)."""
     f = font(size, bold)
     ind = 44 if bullet else 0
-    lines = wrap(d, s, f, width - ind)
+    lines = wrap(d, s, f, width - ind, first)
     if draw:
         for i, ln in enumerate(lines):
             if bullet and i == 0:
                 d.text((x + 8, y), "•", font=f, fill=color)
-            d.text((x + ind, y + i * size * lh), ln, font=f, fill=color)
+            d.text((x + ind + (first if i == 0 else 0), y + i * size * lh), ln, font=f, fill=color)
     return len(lines) * size * lh
 
 
-def h2(d, x, y, w, s):
-    th = text(d, x, 0, w, s, 52, 1.15, True, draw=False)
-    text(d, x, y + 132 - 12 - 5 - th, w, s, 52, 1.15, True, RED)
-    d.rectangle([x, y + 127, x + w, y + 132], fill=RED)
-    return 132
+H2 = 150  # section heading block: section name, takeaway line, red rule
+
+
+def centred(d, x, w, y, s, f, color):
+    """One line of text centred in [x, x + w]; the text must fit on one line."""
+    tw = d.textlength(s, font=f)
+    assert tw <= w, f"heading does not fit on one line: {s}"
+    d.text((x + (w - tw) / 2, y), s, font=f, fill=color)
+
+
+def h2(d, x, y, w, name, line):
+    """Section heading, centred: the section's name large in red, its one-line takeaway smaller below."""
+    centred(d, x, w, y, name, font(60, True), RED)
+    centred(d, x, w, y + 60 * 1.15 + 8, line, font(36), GREY)
+    d.rectangle([x, y + H2 - 5, x + w, y + H2], fill=RED)
+    return H2
+
+
+def tag(d, x, y, label, main=False):
+    """Pill naming a panel's role, drawn at the start of its title line; returns the width it takes."""
+    f = font(24, True)
+    s = label.upper()
+    pad, h = 12, 38
+    bw = d.textlength(s, font=f) + 2 * pad
+    box = [x, y + 5, x + bw, y + 5 + h]
+    if main:
+        d.rounded_rectangle(box, 8, fill=RED)
+    else:
+        d.rounded_rectangle(box, 8, fill="white", outline=IRON, width=3)
+    d.text((x + pad, y + 5 + h / 2), s, font=f, fill="white" if main else IRON, anchor="lm")
+    return bw + 16
 
 
 def paste(img, fname, x, y, w, frac=1.0):
@@ -60,10 +87,9 @@ def paste(img, fname, x, y, w, frac=1.0):
     return ih
 
 
-def fig_block(img, d, x, y, w, title, note, fname, frac=1.0):
-    h = text(d, x, y, w, title, 38, 1.25, True) + 6
-    if note:
-        h += text(d, x, y + h, w, note, 32, 1.3, color=GREY) + 12
+def fig_block(img, d, x, y, w, label, title, fname, frac=1.0):
+    first = tag(d, x, y, label, main=label.lower().startswith("main")) if label else 0
+    h = text(d, x, y, w, title, 38, 1.25, True, first=first) + 12
     return h + paste(img, fname, x, y + h, w, frac)
 
 
@@ -76,9 +102,9 @@ ty += text(d, 72, ty, 3800, "Drug Responses at Unseen Doses and Drugs", 88, 1.08
 d.text((72, ty), "Yixi Zhao, Aditya Motwani, Yujue Wang   ·   Carnegie Mellon University", font=font(36), fill="white")
 d.rectangle([W - 72 - 560, 70, W - 72, 220], outline="white", width=3)
 
-# left column: task, motivation, method A, method B ---------------------------------------------
+# left column: motivation (task + evidence), then method A and B ----------------------------------
 x, w = 72, 1384
-y = BODY_TOP + h2(d, x, BODY_TOP, w, "Generators miss what real neighbouring cells get right; we teach the whole condition") + 28
+y = BODY_TOP + h2(d, x, BODY_TOP, w, "Motivation", "Generators lose to a learning-free baseline") + 28
 y += text(d, x, y, w, "Task: from control cells, generate the cells of a condition never measured: an unseen dose or an unseen drug.", 36, 1.4)
 
 
@@ -89,13 +115,15 @@ def rule(y):
 
 
 y = rule(y)
-y += fig_block(img, d, x, y, w, "Why: real cells from neighbouring doses beat every generator",
-               "sci-Plex 3. Error ÷ pooled cells of the two adjacent doses; above 1 = worse.", "00_motivation.png")
-for title, eq, eqf, mat, matf in [("A. A condition’s average response is 20 numbers", "m3_eq_embedding.png", 0.75,
-                                   "m1_embedding_matrices.png", 0.55),
-                                  ("B. Single cells are noisy; their average is the response", "m4_eq_grouped.png", 0.75,
-                                   "m2_grouped_velocity.png", 0.50)]:
-    y = rule(y)
+y += fig_block(img, d, x, y, w, None, "Pooling the cells of the two neighbouring doses beats every generator",
+               "00_motivation.png")
+y += 56
+y += h2(d, x, y, w, "Method", "Learn each condition as a whole") + 28
+for i, (title, eq, eqf, mat, matf) in enumerate([
+        ("A. A condition’s average response is 20 numbers", "m3_eq_embedding.png", 0.70, "m1_embedding_matrices.png", 0.52),
+        ("B. Single cells are noisy; their average is the response", "m4_eq_grouped.png", 0.70, "m2_grouped_velocity.png", 0.48)]):
+    if i:
+        y = rule(y)
     y += text(d, x, y, w, title, 38, 1.25, True) + 6
     y += 4 + paste(img, eq, x, y + 4, w, eqf) + 6 + 6
     y += 4 + paste(img, mat, x, y + 4, w, matf)
@@ -107,18 +135,19 @@ cols = [(gx + 3 + 40, 1457), (gx + 1540 + 3 + 40, 1457)]
 for cx in (gx, gx + 1540):
     d.rectangle([cx, BODY_TOP, cx + 2, BODY_BOTTOM - 20], fill=RULE)
 y = BODY_TOP
-for (cx, cw), s in zip(cols, ["Unseen doses: the model now follows dose",
-                              "Unseen drugs: modest gains; finding the right analogue is the bottleneck"]):
-    h2(d, cx, y, cw, s)
-y += 132 + 28
+for (cx, cw), (name, line) in zip(cols, [("Result 1: Unseen doses", "Generated cells now follow the dose"),
+                                         ("Result 2: Unseen drugs", "Modest gains on both datasets")]):
+    h2(d, cx, y, cw, name, line)
+y += H2 + 28
+FRAC = 0.90  # metric plots: share of the column width (case studies use the full width)
 rows = [
-    [("Ours carries 85% of the dose response (CellFlow 50%)", "sci-Plex 3. Each dot is a drug; 1 = as much as measured, 0 = ignores dose.", "01_dose_gain.png", 0.76),
-     ("Lowest error of all retrained models on all 9 metrics", "9 drugs. Error ÷ no effect; Ours lower than published DOLORIS on 7 of 9.", "07_sciplex_unseen_drugs.png", 0.76)],
-    [("Example: Ours lands on the measured cells at an unseen dose", "CUDC-907, 100 nM, held out. Legend: distance. Best case; Ours closest in 9 of 17.", "12_case_dose.png", 1.0),
-     ("Example: the baselines stay near vehicle; Ours reaches the cells", "Tanespimycin, K562, 10 µM. Best case; Ours closest in 35 of 108.", "12_case_drug.png", 1.0)],
-    [("Best generator on 7 of 12 metrics, not on DE genes", "sci-Plex 3. Error ÷ real neighbouring-dose cells; lower is better. Red numbers: Ours.", "03_heldout_dose_metrics.png", 0.76),
-     ("Tahoe-100M: lowest on 7 of 10; baselines edge it on DE-gene RMSE", "570 conditions, 38 drugs. Error ÷ no effect, same plate. Red numbers: Ours.", "09_tahoe_unseen_drugs.png", 0.76)],
-    [("Tahoe-100M: lowest error of all four models on all 10 metrics", "509 conditions, same-plate vehicle. Error ÷ no effect; lower is better. Red numbers: Ours.", "08_tahoe_heldout_dose.png", 0.76),
+    [("Main", "Ours carries 85% of the dose response (CellFlow 50%)", "01_dose_gain.png", FRAC),
+     ("Main", "Lowest error of all retrained models on all 9 metrics", "07_sciplex_unseen_drugs.png", FRAC)],
+    [("Case study", "CUDC-907 at a held-out 100 nM: Ours lands on the cells", "12_case_dose.png", 1.0),
+     ("Case study", "Tanespimycin in K562: baselines stay near vehicle", "12_case_drug.png", 1.0)],
+    [("Per-metric breakdown", "Best generator on 7 of 12 metrics, not on DE genes", "03_heldout_dose_metrics.png", FRAC),
+     ("Second dataset", "Tahoe-100M: lowest on 7 of 10, not DE-gene RMSE", "09_tahoe_unseen_drugs.png", FRAC)],
+    [("Second dataset", "Tahoe-100M: lowest of all four models on all 10 metrics", "08_tahoe_heldout_dose.png", FRAC),
      None],
 ]
 take = ["Real cells from neighbouring doses beat every existing generator, on every metric.",
@@ -151,7 +180,8 @@ report.append(f"right grid: content ends {y:.0f} (limit {BODY_BOTTOM})")
 d.rectangle([72, BODY_BOTTOM, W - 72, BODY_BOTTOM + 3], fill=RULE)
 d.text((72, BODY_BOTTOM + 14), "Baselines retrained here unless marked “published” (DOLORIS, ICLR 2026). DE genes: top 20/40 "
        "differentially expressed genes. Error bars: 95% bootstrap CI over conditions. Dose gain: 9 validation drugs. "
-       "Data: sci-Plex 3 (Srivatsan et al., 2020); Tahoe-100M (Zhang et al., 2025).", font=font(24), fill=IRON)
+       "Data: sci-Plex 3 (Srivatsan et al., 2020); Tahoe-100M (Zhang et al., 2025). Panels show sci-Plex 3 unless "
+       "marked Tahoe-100M; case studies are best cases picked by a fixed rule.", font=font(24), fill=IRON)
 out = sys.argv[1]
 img.save(out)
 img.resize((W // 2, H // 2), Image.LANCZOS).save(out.replace(".png", "_half.png"))

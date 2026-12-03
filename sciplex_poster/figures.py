@@ -42,6 +42,7 @@ DOSE_MODEL = {"ours": ARM, "cellflow": "base", "chemcpa": "gauss_v1", "replicate
 STD_OURS = os.environ.get("POSTER_STD_OURS", "ours_v2_cal_cv")
 TAHOE_OURS = os.environ.get("POSTER_TAHOE_OURS", "ours_v2s_cal_cv")
 TAHOE_DOLORIS = os.environ.get("POSTER_TAHOE_DOLORIS", "doloris_bestval_cal_cv")
+TAHOE_TRAINMEAN = os.environ.get("POSTER_TAHOE_TRAINMEAN", "trainmean")
 DOL_GROUPS = [("All genes", ["rmse_all", "edist_all", "emd_all"]), ("DE20", ["rmse_de20", "edist_de20", "emd_de20"]),
               ("DE40", ["rmse_de40", "edist_de40", "emd_de40"])]
 DOL_COLS = [m for _, ms in DOL_GROUPS for m in ms]
@@ -522,6 +523,11 @@ def fig_tahoe(plt, tahoe_root: Path, out: Path, split: str) -> None:
                           marker="D", face="full")
     groups = DOL_GROUPS + [("", ["mmd2"])]
     entries = [ours, dol, *retrained_baselines(per, "vehicle", cols)]
+    tm = None
+    if TAHOE_TRAINMEAN in set(per.index.get_level_values(0)):  # reference, not a generator: grey, open marker
+        tm, _ = paired_entry(per, TAHOE_TRAINMEAN, "vehicle", cols, "trainMean (training mean)", color=REFERENCE,
+                             marker="s", face="none")
+        entries.append(tm)
     fig, ax = metric_strip(plt, groups, entries, "vehicle cells", width=12.0, height=5.4,
                            ncol=min(len(entries), 4))
     name = "08_tahoe_heldout_dose" if split == "test" else "09_tahoe_unseen_drugs"
@@ -532,11 +538,22 @@ def fig_tahoe(plt, tahoe_root: Path, out: Path, split: str) -> None:
     what = "held-out-dose conditions (0.5 µM of drugs seen at 0.05 and 5 µM)" if split == "test" else \
         "conditions of 38 unseen drugs"
     above = [TICK[m] for m, v in zip(order, ours["values"]) if v >= 1]
+    tm_note = ""
+    if tm is not None:
+        src = "the same drug's mean at its training doses" if split == "test" else \
+            "the cell line's mean over all training drugs"
+        beats = [f"{(g + ' ') if g else ''}{TICK[m]}" for g, ms in groups for m in ms
+                 if tm["values"][order.index(m)] < ours["values"][order.index(m)]]
+        print(f"  trainMean/vehicle " + ", ".join(f"{v:.2f}" for v in tm["values"]) +
+              f"; below Ours on {len(beats)}/{len(order)}: {beats}", flush=True)
+        tm_note = (f" trainMean (grey, scPerturBench's reference) samples around {src} with control spread; "
+                   + (f"it is below Ours on {len(beats)}/{len(order)} metrics ({', '.join(beats)})." if beats
+                      else "Ours is below it on every metric."))
     save(plt, fig, out, name,
          f"Tahoe-100M (5 cell lines), {n} {what}. Error divided by that of vehicle cells from the same plate (below "
          f"1× = better than predicting no effect); 95% bootstrap CI over conditions; both models trained here with the "
          f"same centring calibration. CIs of Ours and DOLORIS separate on {lower}/{len(order)} metrics."
-         + (f" Ours is not below the vehicle on: {', '.join(above)}." if above else ""))
+         + (f" Ours is not below the vehicle on: {', '.join(above)}." if above else "") + tm_note)
 
 
 # ---- 10, 11: why unseen drugs are hard ---------------------------------------------------------------

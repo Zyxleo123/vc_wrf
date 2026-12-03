@@ -10,7 +10,7 @@ Reads <root>/scores/{test,ood}.jsonl written by `sciplex_standard.evaluate score
   * the same by response strength: conditions in thirds of their measured signal, the RMS mean shift
     from the plate-matched DMSO cells with the sampling noise of that mean removed in quadrature. Many
     Tahoe drugs barely move the cells, and there every method ties with "no effect";
-  * paired differences against REF (Ours): Δ = other − REF, bootstrap 95% CI over conditions, and the
+  * paired differences against REF (Ours): Δ = other − REF, bootstrap 95% CI resampling drug-dose wells, and the
     number of conditions where REF is lower.
 
 usage: python -m sciplex_tahoe.report --root results/tahoe/bench [--ref ours_v2s]
@@ -27,7 +27,8 @@ import pandas as pd
 from sciplex_doloris.metrics import COLUMNS
 from sciplex_standard.evaluate import table
 
-LABELS = {"replicate": "Other plate (cross-plate floor)", "vehicle": "Vehicle cells, same plate (no drug effect)"}
+LABELS = {"replicate": "Other plate (cross-plate floor)", "vehicle": "Vehicle cells, same plate (no drug effect)",
+          "trainmean": "trainMean: training mean, control spread"}
 SPLITS = (("test", "Held-out dose (0.5 µM of drugs seen at 0.05 and 5 µM)"),
           ("ood", "Unseen drugs (every dose)"))
 KEY_METRICS = ["rmse_de20", "edist_all", "edist_de20", "emd_de20", "mmd2"]
@@ -39,17 +40,34 @@ def strength(root: Path) -> pd.Series:
     return sig.rename("signal_rms")
 
 
+def well_of(condition: str) -> str:
+    """The drug-dose well a condition was measured in: every cell line of a drug and dose shares one well
+    (Tahoe pools 50 lines per well), so conditions of one well are not independent (arXiv 2611.01604)."""
+    return condition.split("|", 1)[1]
+
+
+def cluster_ci(d: pd.Series, rng, n_boot: int = 5000) -> tuple[float, float]:
+    """95% bootstrap CI of the mean of d over conditions, resampling whole drug-dose wells."""
+    g = d.groupby(d.index.map(well_of))
+    sums, counts = g.sum().to_numpy(), g.size().to_numpy()
+    idx = rng.integers(0, len(sums), (n_boot, len(sums)))
+    boots = sums[idx].sum(1) / counts[idx].sum(1)
+    return float(np.percentile(boots, 2.5)), float(np.percentile(boots, 97.5))
+
+
 def paired(df: pd.DataFrame, ref: str, others: list[str], metrics: list[str]) -> list[str]:
-    from sciplex_analysis.analyze import paired_stats
     rng = np.random.default_rng(0)
-    piv = lambda m, c: df[df.method == m].pivot_table(index="condition", columns="seed", values=c)
+    per = lambda m, c: df[df.method == m].groupby("condition")[c].mean()
     out = ["| metric | " + " | ".join(others) + " |", "|---" * (len(others) + 1) + "|"]
     for c in metrics:
         cells = []
+        r = per(ref, c)
         for o in others:
-            s = paired_stats(piv(o, c), piv(ref, c), rng, 5000)
-            cells.append(f"{s['delta_mean']:+.4f} [{s['ci95_low']:+.4f}, {s['ci95_high']:+.4f}] "
-                         f"{s['n_win']}/{s['n_conditions']}")
+            x = per(o, c)
+            conds = r.index.intersection(x.index)
+            d = x[conds] - r[conds]
+            lo, hi = cluster_ci(d, rng)
+            cells.append(f"{d.mean():+.4f} [{lo:+.4f}, {hi:+.4f}] {int((d > 0).sum())}/{len(d)}")
         out.append(f"| {c} | " + " | ".join(cells) + " |")
     return out
 
@@ -72,8 +90,8 @@ def report(root: Path, ref: str) -> str:
         md += [f"## {title} ({df.condition.nunique()} conditions)", "", *table(df, methods, LABELS, None), ""]
         others = [m for m in methods if m != ref]
         if ref in gen:
-            md += [f"Paired against {ref}: Δ = other − {ref} (> 0 favours {ref}), [95% bootstrap CI over "
-                   f"conditions], conditions where {ref} is lower. The cross-plate row covers only the "
+            md += [f"Paired against {ref}: Δ = other − {ref} (> 0 favours {ref}), [95% bootstrap CI resampling "
+                   f"drug-dose wells, since a well holds all five lines], conditions where {ref} is lower. The cross-plate row covers only the "
                    "conditions measured on two plates.", "", *paired(df, ref, others, COLUMNS + ["mmd2"]), ""]
         conds = pd.Series(df.condition.unique())
         s = sig.reindex(conds.to_numpy())
