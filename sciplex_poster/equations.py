@@ -15,8 +15,8 @@ from pathlib import Path
 
 from .style import OURS, REPO, setup_mpl
 
-INK, NOTE, TAG = "#000000", "#4A4A4A", "#6D6E71"
-EQ_SIZE, NOTE_SIZE, TAG_SIZE = 34, 19, 19
+INK, NOTE, TAG = "#000000", "#4A4A4A", "#4A4A4A"
+EQ_SIZE, NOTE_SIZE, TAG_SIZE = 34, 19, 25
 DPI = 300
 
 
@@ -44,23 +44,23 @@ class Line:
 
 
 def tag(fig, renderer, x, y, s):
+    """Row label in the equations' own face (Computer Modern italic, sentence case), like a paper's run-in label."""
     W, H = fig.bbox.width, fig.bbox.height
-    fig.text(x / W, y / H, s, fontsize=TAG_SIZE, color=TAG, fontweight="bold", va="baseline", ha="left",
-             family="Liberation Sans")
+    fig.text(x / W, y / H, r"$\mathit{" + s + "}$", fontsize=TAG_SIZE, color=TAG, va="baseline", ha="left")
 
 
 def draw(out: Path) -> None:
     plt = setup_mpl()
     plt.rcParams.update({"mathtext.fontset": "cm"})
     C = OURS
-    TAGW = 115  # px of left gutter for the TRAIN / INFER tags
+    TAGW = 150  # px of left gutter for the Training / Inference labels
 
     # A: condition response embedding -------------------------------------------------------------
     fig = plt.figure(figsize=(11.0, 5.6), dpi=100)
     r = fig.canvas.get_renderer()
     H = fig.bbox.height
     y = H - 75
-    tag(fig, r, 0, y, "TRAIN")
+    tag(fig, r, 0, y, "Training")
     (Line(fig, r, TAGW, y)
      .seg(r"$\min_{\varphi,\,e}\ \sum_{c}\ \Vert$", gap=14)
      .seg(r"$f_\varphi(e_d,\ \log s)$", C, "small network:\ndrug code + dose", gap=18)
@@ -68,7 +68,7 @@ def draw(out: Path) -> None:
      .seg(r"$V(\mu_c-\mu_0)$", INK, "measured mean shift,\nin 20 directions", gap=8)
      .seg(r"$\Vert^2$"))
     y -= 180
-    tag(fig, r, 0, y, "INFER")
+    tag(fig, r, 0, y, "Inference")
     (Line(fig, r, TAGW, y)
      .seg(r"$z_c = f_\varphi(e_d,\ \log s^{*})$", C, "unseen dose: same network, new dose", gap=60)
      .seg(r"$\rightarrow\ \ v_\theta(t,\ x,\ c,\ $", gap=4)
@@ -90,7 +90,7 @@ def draw(out: Path) -> None:
     r = fig.canvas.get_renderer()
     H = fig.bbox.height
     y = H - 75
-    tag(fig, r, 0, y, "TRAIN")
+    tag(fig, r, 0, y, "Training")
     (Line(fig, r, TAGW, y)
      .seg(r"$L\ =$", gap=16)
      .seg(r"$\frac{1}{n}\sum_i \Vert r_i\Vert^2$", INK, "flow matching,\nper cell", gap=20)
@@ -102,7 +102,7 @@ def draw(out: Path) -> None:
      .seg(r"$r_i = v_\theta(t,\ x_t,\ c,\ z_c) - (x_1 - x_0)$", INK, "error of cell $i$ at time $t$", gap=30)
      .seg(r"$x_t = (1-t)\,x_0 + t\,x_1$"))
     y -= 165
-    tag(fig, r, 0, y, "INFER")
+    tag(fig, r, 0, y, "Inference")
     (Line(fig, r, TAGW, y)
      .seg(r"$\frac{dx}{dt} = v_\theta(t,\ x,\ c,\ z_c)$", INK, "integrate from $t=0$ to $1$", gap=40)
      .seg(r"$x(0)$", INK, "control cell", gap=14)

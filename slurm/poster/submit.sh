@@ -9,7 +9,7 @@ source slurm/poster/defaults.sh "$@"
 logs="$POSTER_ROOT/logs"
 mkdir -p "$logs" "$POSTER_ROOT/submissions"
 env_file=$(mktemp "$POSTER_ROOT/submissions/$(date +%Y%m%d-%H%M%S)-XXXX.env")
-for name in REPO VENV FONT_DIR POSTER_ROOT POSTER_ONLY POSTER_STD_OURS POSTER_TAHOE_OURS POSTER_TAHOE_DOLORIS POSTER_TAHOE_TRAINMEAN; do
+for name in REPO VENV FONT_DIR POSTER_ROOT POSTER_ONLY POSTER_STD_OURS POSTER_TAHOE_OURS POSTER_TAHOE_DOLORIS POSTER_TAHOE_TRAINMEAN POSTER_TAHOE_H_DOSE POSTER_TAHOE_H_DRUG; do
   printf '%s=%q\n' "$name" "${!name}"
 done > "$env_file"
 echo "+ sbatch --parsable --output=$logs/%x-%j.out slurm/poster/figs.sbatch $env_file" >&2

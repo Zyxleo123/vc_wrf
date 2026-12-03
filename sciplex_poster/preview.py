@@ -16,9 +16,10 @@ HEADER, TOP_PAD, FOOTER = 300, 44, 70
 BODY_TOP, BODY_BOTTOM = HEADER + TOP_PAD, H - FOOTER
 
 
-def font(size, bold=False):
-    return ImageFont.truetype(FONTS + ("LiberationSans-Bold.ttf" if bold else "LiberationSans-Regular.ttf"),
-                              int(round(size * WIDTH_FUDGE)))
+def font(size, bold=False, italic=False):
+    name = "LiberationSans-" + {(False, False): "Regular", (True, False): "Bold", (False, True): "Italic",
+                                (True, True): "BoldItalic"}[(bold, italic)]
+    return ImageFont.truetype(FONTS + name + ".ttf", int(round(size * WIDTH_FUDGE)))
 
 
 def wrap(d, text, f, width, first=0):
@@ -64,19 +65,11 @@ def h2(d, x, y, w, name, line):
     return H2
 
 
-def tag(d, x, y, label, main=False):
-    """Pill naming a panel's role, drawn at the start of its title line; returns the width it takes."""
-    f = font(24, True)
-    s = label.upper()
-    pad, h = 12, 38
-    bw = d.textlength(s, font=f) + 2 * pad
-    box = [x, y + 5, x + bw, y + 5 + h]
-    if main:
-        d.rounded_rectangle(box, 8, fill=RED)
-    else:
-        d.rounded_rectangle(box, 8, fill="white", outline=IRON, width=3)
-    d.text((x + pad, y + 5 + h / 2), s, font=f, fill="white" if main else IRON, anchor="lm")
-    return bw + 16
+def tag(d, x, y, label):
+    """Run-in label naming a panel's role, in red italic before its bold title; returns the width it takes."""
+    f = font(38, italic=True)
+    d.text((x, y), label, font=f, fill=RED)
+    return d.textlength(label, font=f) + 18
 
 
 def paste(img, fname, x, y, w, frac=1.0):
@@ -88,7 +81,7 @@ def paste(img, fname, x, y, w, frac=1.0):
 
 
 def fig_block(img, d, x, y, w, label, title, fname, frac=1.0):
-    first = tag(d, x, y, label, main=label.lower().startswith("main")) if label else 0
+    first = tag(d, x, y, label) if label else 0
     h = text(d, x, y, w, title, 38, 1.25, True, first=first) + 12
     return h + paste(img, fname, x, y + h, w, frac)
 
@@ -97,10 +90,16 @@ img = Image.new("RGB", (W, H), "white")
 d = ImageDraw.Draw(img)
 d.rectangle([0, 0, W, HEADER], fill=RED)
 d.rectangle([0, HEADER - 10, W, HEADER], fill=DARK_RED)
-ty = 40 + text(d, 72, 40, 3800, "Population-Aware Flow Matching for Single-Cell", 88, 1.08, True, "white")
-ty += text(d, 72, ty, 3800, "Drug Responses at Unseen Doses and Drugs", 88, 1.08, True, "white") + 14
-d.text((72, ty), "Yixi Zhao, Aditya Motwani, Yujue Wang   ·   Carnegie Mellon University", font=font(36), fill="white")
-d.rectangle([W - 72 - 560, 70, W - 72, 220], outline="white", width=3)
+# title block centred on the poster's midline; CMU wordmark (white, from brand.cmu.edu) at the right
+ty = 40
+for ln in ["Population-Aware Flow Matching for Single-Cell", "Drug Responses at Unseen Doses and Drugs"]:
+    centred(d, 0, W, ty, ln, font(88, True), "white")
+    ty += 88 * 1.08
+centred(d, 0, W, ty + 14, "Yixi Zhao, Aditya Motwani, Yujue Wang   ·   Carnegie Mellon University", font(36), "white")
+logo = Image.open(FIG + "cmu_wordmark_white.png")
+lh = 200
+logo = logo.resize((round(logo.width * lh / logo.height), lh), Image.LANCZOS)
+img.paste(logo, (W - 72 - logo.width, (HEADER - 10 - lh) // 2), logo)
 
 # left column: motivation (task + evidence), then method A and B ----------------------------------
 x, w = 72, 1384
@@ -136,7 +135,7 @@ for cx in (gx, gx + 1540):
     d.rectangle([cx, BODY_TOP, cx + 2, BODY_BOTTOM - 20], fill=RULE)
 y = BODY_TOP
 for (cx, cw), (name, line) in zip(cols, [("Result 1: Unseen doses", "Generated cells now follow the dose"),
-                                         ("Result 2: Unseen drugs", "Modest gains on both datasets")]):
+                                         ("Result 2: Unseen drugs", "Ahead on all genes; modest on the top DE genes")]):
     h2(d, cx, y, cw, name, line)
 y += H2 + 28
 FRAC = 0.90  # metric plots: share of the column width (case studies use the full width)
@@ -146,14 +145,14 @@ rows = [
     [("Case study", "CUDC-907 at a held-out 100 nM: Ours lands on the cells", "12_case_dose.png", 1.0),
      ("Case study", "Tanespimycin in K562: baselines stay near vehicle", "12_case_drug.png", 1.0)],
     [("Per-metric breakdown", "Best generator on 7 of 12 metrics, not on DE genes", "03_heldout_dose_metrics.png", FRAC),
-     ("Second dataset", "Tahoe-100M: lowest on 7 of 10, not DE-gene RMSE", "09_tahoe_unseen_drugs.png", FRAC)],
-    [("Second dataset", "Tahoe-100M: lowest of all four models on all 10 metrics", "08_tahoe_heldout_dose.png", FRAC),
+     ("Second dataset", "Tahoe-100M: lowest on 7 of 10, not DE-gene RMSE", "09_tahoe_unseen_drugs.png", 0.96)],
+    [("Second dataset", "Tahoe-100M: lowest of all four models on all 10 metrics", "08_tahoe_heldout_dose.png", 0.90),
      None],
 ]
 take = ["Real cells from neighbouring doses beat every existing generator, on every metric.",
         "Learning the whole condition makes the generator follow dose.",
         "Unseen doses: best generator on most metrics, but not on DE genes.",
-        "Unseen drugs: gains are modest. Finding the right analogue drug is the bottleneck."]
+        "Unseen drugs: ahead of every baseline on all-gene metrics; gains on the top DE genes are modest."]
 for r, row in enumerate(rows):
     if r:
         cx, cw = cols[0]
@@ -178,10 +177,15 @@ for r, row in enumerate(rows):
 report.append(f"right grid: content ends {y:.0f} (limit {BODY_BOTTOM})")
 
 d.rectangle([72, BODY_BOTTOM, W - 72, BODY_BOTTOM + 3], fill=RULE)
-d.text((72, BODY_BOTTOM + 14), "Baselines retrained here unless marked “published” (DOLORIS, ICLR 2026). DE genes: top 20/40 "
-       "differentially expressed genes. Error bars: 95% bootstrap CI over conditions. Dose gain: 9 validation drugs. "
-       "Data: sci-Plex 3 (Srivatsan et al., 2020); Tahoe-100M (Zhang et al., 2025). Panels show sci-Plex 3 unless "
-       "marked Tahoe-100M; case studies are best cases picked by a fixed rule.", font=font(24), fill=IRON)
+foot = ["Baselines retrained here unless marked “published” (DOLORIS, ICLR 2026). DE genes: top 20/40 differentially "
+        "expressed genes. Error bars: 95% bootstrap CI over conditions. Dose gain: 9 validation drugs. Panels show "
+        "sci-Plex 3 unless marked Tahoe-100M.",
+        "Case studies are best cases picked by a fixed rule. trainMean (scPerturBench's reference, not a trained model): "
+        "cells sampled around the training-mean response with control spread. Data: sci-Plex 3 (Srivatsan et al., "
+        "2020); Tahoe-100M (Zhang et al., 2025)."]
+for i, ln in enumerate(foot):
+    assert d.textlength(ln, font=font(22)) <= W - 144, f"footer line too long: {ln}"
+    d.text((72, BODY_BOTTOM + 10 + i * 28), ln, font=font(22), fill=IRON)
 out = sys.argv[1]
 img.save(out)
 img.resize((W // 2, H // 2), Image.LANCZOS).save(out.replace(".png", "_half.png"))

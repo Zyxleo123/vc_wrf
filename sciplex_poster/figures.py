@@ -120,13 +120,13 @@ BASELINE_RUNS = {"cellflow": os.environ.get("POSTER_CELLFLOW", "cellflow"),
                  "chemcpa": os.environ.get("POSTER_CHEMCPA", "chemcpa")}
 
 
-def retrained_baselines(per: pd.DataFrame, ref: str, cols: list[str]) -> list[dict]:
+def retrained_baselines(per: pd.DataFrame, ref: str, cols: list[str], suffix: str = " (retrained)") -> list[dict]:
     out = []
     have = set(per.index.get_level_values(0))
     for key, method in BASELINE_RUNS.items():
         if method in have:
             e, n = paired_entry(per, method, ref, cols, key)
-            e["label"] = f"{METHOD[key][0]} (retrained)"
+            e["label"] = METHOD[key][0] + suffix
             out.append(e)
             print(f"  + {method}: {n} conditions", flush=True)
     return out
@@ -515,21 +515,27 @@ def fig_sciplex(plt, std_root: Path, out: Path, split: str) -> None:
          f"conditions. Ours is lower than published DOLORIS on {wins}/9 metrics.{extra} {caveat}")
 
 
+TAHOE_HEIGHT = {"test": float(os.environ.get("POSTER_TAHOE_H_DOSE", 4.2)),
+                "ood": float(os.environ.get("POSTER_TAHOE_H_DRUG", 5.3))}
+
+
 def fig_tahoe(plt, tahoe_root: Path, out: Path, split: str) -> None:
     cols = DOL_COLS + ["mmd2"]
     per = seed_mean(tahoe_root / "scores" / f"{split}.jsonl", cols)
     ours, n = paired_entry(per, TAHOE_OURS, "vehicle", cols, "ours", big=True)
-    dol, _ = paired_entry(per, TAHOE_DOLORIS, "vehicle", cols, "DOLORIS (retrained)", color=METHOD["doloris"][1],
+    # Tahoe has no published rows, so legend labels stay bare (the poster footer says baselines are retrained here)
+    dol, _ = paired_entry(per, TAHOE_DOLORIS, "vehicle", cols, "DOLORIS", color=METHOD["doloris"][1],
                           marker="D", face="full")
     groups = DOL_GROUPS + [("", ["mmd2"])]
-    entries = [ours, dol, *retrained_baselines(per, "vehicle", cols)]
+    entries = [ours, dol, *retrained_baselines(per, "vehicle", cols, suffix="")]
     tm = None
     if TAHOE_TRAINMEAN in set(per.index.get_level_values(0)):  # reference, not a generator: grey, open marker
-        tm, _ = paired_entry(per, TAHOE_TRAINMEAN, "vehicle", cols, "trainMean (training mean)", color=REFERENCE,
+        tm, _ = paired_entry(per, TAHOE_TRAINMEAN, "vehicle", cols, "trainMean", color=REFERENCE,
                              marker="s", face="none")
         entries.append(tm)
-    fig, ax = metric_strip(plt, groups, entries, "vehicle cells", width=12.0, height=5.4,
-                           ncol=min(len(entries), 4))
+    # one legend row; unseen drugs is drawn taller so it fills its poster row (beside the 12-metric sci-Plex plot)
+    fig, ax = metric_strip(plt, groups, entries, "vehicle cells", width=12.0, height=TAHOE_HEIGHT[split],
+                           ncol=len(entries))
     name = "08_tahoe_heldout_dose" if split == "test" else "09_tahoe_unseen_drugs"
     order = [m for _, ms in groups for m in ms]
     lower = int((ours["hi"] < dol["lo"]).sum())

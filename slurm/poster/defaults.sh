@@ -19,3 +19,5 @@ export POSTER_STD_OURS="${POSTER_STD_OURS:-ours_v2_cal_cv}" # sci-Plex 3 benchma
 export POSTER_TAHOE_OURS="${POSTER_TAHOE_OURS:-ours_v2s_cal_cv}"
 export POSTER_TAHOE_DOLORIS="${POSTER_TAHOE_DOLORIS:-doloris_bestval_cal_cv}"
 export POSTER_TAHOE_TRAINMEAN="${POSTER_TAHOE_TRAINMEAN:-trainmean}"   # grey reference on 08/09 (drawn if scored)
+export POSTER_TAHOE_H_DOSE="${POSTER_TAHOE_H_DOSE:-4.2}"   # figure height (in) of 08 Tahoe held-out dose
+export POSTER_TAHOE_H_DRUG="${POSTER_TAHOE_H_DRUG:-5.3}"   # figure height (in) of 09 Tahoe unseen drugs

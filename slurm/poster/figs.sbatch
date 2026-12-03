@@ -13,4 +13,5 @@ only=()
 [[ -n "$POSTER_ONLY" ]] && only=(--only $POSTER_ONLY)
 python -m sciplex_poster.collect --out "$POSTER_ROOT/data"
 python -m sciplex_poster.figures --data "$POSTER_ROOT/data" --out "$POSTER_ROOT/fig" "${only[@]}"
+python -m sciplex_poster.equations --out "$POSTER_ROOT/fig"   # method equations (m3, m4); cheap, always redrawn
 ls -l "$POSTER_ROOT/fig"
