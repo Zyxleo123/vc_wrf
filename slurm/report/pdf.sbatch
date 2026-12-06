@@ -28,3 +28,12 @@ rm -f build/pages/*.png
 grep -cE 'Overfull|undefined' build/main.log | sed 's/^/log lines with Overfull or undefined: /' || true
 grep -E 'LaTeX Warning: (Reference|Citation)|Overfull \\hbox' build/main.log | sort | uniq -c | sort -rn | head -40 || true
 ls -l build/main.pdf build/pages
+# vc_11781 is a repository of its own, and git does not track files inside a nested repository, so the
+# sources that were just compiled and the PDF are mirrored to a directory the main repository tracks.
+# Files that the report's .gitignore names (LaTeX by-products, build/) are left out; REPORT_EXPORT="" skips this.
+if [[ -n "$REPORT_EXPORT" ]]; then
+  mkdir -p "$REPORT_EXPORT"
+  tar -C "$REPORT_DIR" --exclude=./.git --exclude=./build -X "$REPORT_DIR/.gitignore" -cf - . | tar -C "$REPORT_EXPORT" -xf -
+  cp build/main.pdf "$REPORT_EXPORT/main.pdf"
+  echo "mirrored to $REPORT_EXPORT: $(find "$REPORT_EXPORT" -type f | wc -l) files"
+fi

@@ -1,0 +1,17 @@
+\begin{tabular}{lcccccccccc}
+\toprule
+ & \multicolumn{3}{c}{All genes} & \multicolumn{3}{c}{Top-20 DE genes} & \multicolumn{3}{c}{Top-40 DE genes} &  \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+ & RMSE & E-dist. & EMD & RMSE & E-dist. & EMD & RMSE & E-dist. & EMD & MMD$^2$ \\
+\midrule
+Vehicle cells & 0.0640 & 0.719 & 0.0282 & 0.191 & 0.547 & 0.151 & 0.160 & 0.547 & 0.123 & 0.0903 \\
+\textit{DOLORIS (published)} & 0.0547 & 0.707 & 0.0295 & 0.155 & 0.474 & 0.131 & 0.131 & 0.484 & 0.107 & -- \\
+\midrule
+CellFlow & 0.0604 & 1.442 & 0.0607 & 0.185 & 0.706 & 0.202 & 0.153 & 0.747 & 0.177 & 0.0908 \\
+chemCPA & 0.0609 & 0.688 & 0.0901 & 0.167 & 0.507 & 0.238 & 0.140 & 0.489 & 0.214 & 0.0739 \\
+DOLORIS & 0.0639 & 0.731 & 0.0316 & 0.186 & 0.529 & 0.155 & 0.156 & 0.531 & 0.126 & 0.0830 \\
+Ours, uncalibrated & 0.0550 & 0.604 & 0.0293 & 0.159 & 0.465 & 0.134 & 0.134 & 0.460 & 0.111 & 0.0586 \\
+Ours, structure only & 0.0518 & 0.550 & 0.0278 & 0.157 & 0.461 & 0.134 & 0.131 & 0.451 & 0.109 & 0.0596 \\
+\textbf{Ours} & \textbf{0.0509} & \textbf{0.537} & \textbf{0.0275} & \textbf{0.154} & \textbf{0.454} & \textbf{0.132} & \textbf{0.129} & \textbf{0.443} & \textbf{0.108} & \textbf{0.0579} \\
+\bottomrule
+\end{tabular}

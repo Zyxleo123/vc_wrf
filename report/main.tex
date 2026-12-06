@@ -1,0 +1,102 @@
+\documentclass[11pt, logo, nonumbering]{preprint}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{graphicx}
+%\usepackage{times}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\definecolor{mydarkblue}{rgb}{0,0.08,0.45}
+\usepackage[colorlinks=true,linkcolor=mydarkblue,citecolor=mydarkblue,filecolor=mydarkblue,urlcolor=mydarkblue]{hyperref}
+\usepackage{xspace}
+\usepackage{cleveref}
+
+\usepackage[style=numeric-comp,maxbibnames=3,minnames=1,backend=bibtex, doi=false,eprint=false,url=false]{biblatex}
+% \setlength{\bibsep}{0pt}
+
+\addbibresource{ref.bib}
+
+\input{pre}
+
+
+
+
+% for tableofcontent
+% \usepackage{tocloft}
+% \renewcommand{\contentsname}{\hfill\bfseries\Large Contents\hfill}   
+% \renewcommand{\cftaftertoctitle}{\hfill}
+% \renewcommand{\listtablename}{\hfill\bfseries\Large List of Tables} % no \hfill after "List of Tables"...
+%%% using the command "\renewcommand{\cftlottitlefont}{\hfill\bfseries\Large}" works too...
+% \renewcommand{\cftafterlottitle}{\hfill}
+
+
+% Custom styling (add your own as needed)
+
+
+
+
+
+\begin{document}
+
+\title{Population-Aware Flow Matching for Single-Cell Drug Responses at Unseen Doses and Drugs}
+
+\author{
+\textbf{Yixi Zhao}$^{1}$ \quad
+\textbf{Aditya Motwani}$^{1}$ \quad
+\textbf{Yujue Wang}$^{1}$ \\
+\textsuperscript{1}Carnegie Mellon University\\
+\texttt{\{yixiz, amotwani, yujuewan\}@andrew.cmu.edu} \\
+    % \href{https://github.com/your-username/your-repo}{\includegraphics[height=0.4cm]{logo/github.png} \textbf{your-username/your-repo}} ~ ~ ~ \href{https://huggingface.co/datasets/your-username/your-dataset}{\includegraphics[height=0.4cm]{logo/huggingface.png} \textbf{your-username/your-dataset}}
+    % Alternative without logos (comment above and uncomment below to use):
+    % \href{https://github.com/your-username/your-repo}{\textbf{GitHub: your-username/your-repo}} ~ ~ ~ \href{https://huggingface.co/datasets/your-username/your-dataset}{\textbf{HF: your-username/your-dataset}} 
+}
+
+\maketitle
+
+
+\begin{abstract}
+\input{sec/000abstract}
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+\input{sec/010intro}
+
+\section{Related Work}
+\label{sec:related}
+\input{sec/020related}
+
+\section{Methodology}
+\label{sec:method}
+\input{sec/030method}
+
+\section{Experiments}
+\label{sec:experiment}
+\input{sec/040experiment}
+
+\section{Analysis}
+\label{sec:analysis}
+\input{sec/050analysis}
+
+\section{Conclusion and Discussion}
+\label{sec:conclusion}
+\input{sec/060conclusion}
+
+\section{Limitations}
+\label{sec:limitations}
+\input{sec/065limitations}
+
+\section{Team Member Contributions}
+\label{sec:contributions}
+\input{sec/068contributions}
+
+\clearpage
+\printbibliography
+
+\clearpage
+\appendix
+\section{Additional Results}
+\label{sec:appendix}
+\input{sec/070appendix}
+
+\end{document}

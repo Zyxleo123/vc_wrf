@@ -1,0 +1,10 @@
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.run.xml
+*-blx.bib
+*.bcf
+*.toc
+build/

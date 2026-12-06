@@ -1,0 +1,14 @@
+\begin{tabular}{lcccccccccccc}
+\toprule
+ &  & \multicolumn{2}{c}{RMSE of the mean} & \multicolumn{3}{c}{All genes} & \multicolumn{3}{c}{Top-20 DE genes} & \multicolumn{3}{c}{Top-40 DE genes} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(lr){11-13}
+ & MMD$^2$ & Top-50 & Prolif. & RMSE & E-dist. & EMD & RMSE & E-dist. & EMD & RMSE & E-dist. & EMD \\
+\midrule
+Adjacent-dose mixture & 0.0170 & 0.197 & 0.0573 & 0.0582 & 0.471 & 0.031 & 0.113 & 0.345 & 0.077 & 0.106 & 0.436 & 0.067 \\
+\midrule
+CellFlow & 0.0240 & 0.224 & 0.0847 & 0.0635 & 0.497 & 0.049 & 0.170 & 0.541 & 0.171 & 0.149 & 0.602 & 0.148 \\
+chemCPA & 0.0334 & 0.308 & \textbf{0.0721} & 0.0713 & 0.589 & 0.219 & 0.223 & 0.862 & 0.356 & 0.200 & 0.918 & 0.317 \\
+DOLORIS & 0.0406 & 0.289 & 0.0852 & 0.0777 & 0.660 & 0.047 & 0.138 & \textbf{0.405} & \textbf{0.107} & 0.132 & \textbf{0.468} & \textbf{0.091} \\
+\textbf{Ours} & \textbf{0.0115} & \textbf{0.184} & 0.0770 & \textbf{0.0504} & \textbf{0.348} & \textbf{0.043} & \textbf{0.133} & 0.453 & 0.146 & \textbf{0.122} & 0.522 & 0.130 \\
+\bottomrule
+\end{tabular}

@@ -1,0 +1,16 @@
+\begin{tabular}{lcccccccccc}
+\toprule
+ & \multicolumn{3}{c}{All genes} & \multicolumn{3}{c}{Top-20 DE genes} & \multicolumn{3}{c}{Top-40 DE genes} &  \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+ & RMSE & E-dist. & EMD & RMSE & E-dist. & EMD & RMSE & E-dist. & EMD & MMD$^2$ \\
+\midrule
+Vehicle cells & 0.0929 & 0.578 & 0.057 & 0.429 & 0.825 & 0.344 & 0.353 & 0.820 & 0.272 & 0.0198 \\
+trainMean & 0.0912 & 0.572 & 0.260 & 0.328 & 0.646 & 0.453 & 0.277 & 0.647 & 0.407 & 0.0377 \\
+\midrule
+CellFlow & 0.0742 & 2.033 & 0.181 & \textbf{0.326} & 0.903 & 0.397 & \textbf{0.271} & 0.977 & 0.353 & 0.0179 \\
+chemCPA & 0.0905 & 0.557 & 0.237 & 0.340 & \textbf{0.655} & 0.431 & 0.286 & 0.657 & 0.383 & 0.0211 \\
+DOLORIS & 0.0959 & 0.631 & 0.083 & 0.347 & 0.680 & 0.313 & 0.290 & 0.684 & 0.260 & 0.0209 \\
+Ours, uncalibrated & 0.0872 & 0.523 & 0.064 & 0.354 & 0.680 & 0.301 & 0.296 & 0.681 & 0.246 & 0.0170 \\
+\textbf{Ours} & \textbf{0.0718} & \textbf{0.305} & \textbf{0.063} & 0.344 & 0.659 & \textbf{0.296} & 0.285 & \textbf{0.653} & \textbf{0.241} & \textbf{0.0149} \\
+\bottomrule
+\end{tabular}

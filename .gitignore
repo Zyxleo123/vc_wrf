@@ -12,4 +12,5 @@ results/*
 # Runtime logs written by unimol_tools.
 logs/
 # The LaTeX report is its own repository (github.com/Zyxleo123/vc_11781).
+# slurm/report/pdf.sbatch mirrors its sources and the PDF to report/, which is tracked here.
 vc_11781/

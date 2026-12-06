@@ -17,6 +17,7 @@ export VENV="${VENV:-$REPO/.venv}"
 export FONT_DIR="${FONT_DIR:-/zfsauton/scratch/yixiz/envs/fonts/liberation}"   # Liberation Sans (Arial metrics)
 export REPORT_DIR="${REPORT_DIR:-$REPO/vc_11781}"            # the LaTeX report (main.tex, sec/, fig/, tab/, build/)
 export REPORT_ROOT="${REPORT_ROOT:-$REPO/results/report}"    # logs/ and submissions/
+export REPORT_EXPORT="${REPORT_EXPORT-$REPO/report}"          # tracked mirror of the report sources and PDF; "" skips it
 export REPORT_DATA="${REPORT_DATA:-$REPO/results/poster/data}"   # saved arrays shared with the poster
 export REPORT_STAGES="${REPORT_STAGES:-figs}"                # "figs pdf" also compiles the report
 export REPORT_ONLY="${REPORT_ONLY:-}"                        # space-separated figure names; empty = all
