@@ -116,20 +116,27 @@ def rule(y):
 
 
 y = rule(y)
-y += fig_block(img, d, x, y, w, None, "Pooling the cells of the two neighbouring doses beats every generator",
+y += fig_block(img, d, x, y, w, None, "Generator error relative to pooling the two neighbouring doses",
                "00_motivation.png")
 y += 56
 y += h2(d, x, y, w, "Method") + 28
-y += text(d, x, y, w, "Idea: Learn each condition as a whole.", 36, 1.4)
+y += text(d, x, y, w, "Idea: Flow matching informed by each condition's mean shift.", 36, 1.4)
 y = rule(y)
-for i, (title, eq, eqf, mat, matf) in enumerate([
-        ("A. A condition’s average response is 20 numbers", "m3_eq_embedding.png", 0.70, "m1_embedding_matrices.png", 0.52),
-        ("B. Single cells are noisy; their average is the response", "m4_eq_grouped.png", 0.70, "m2_grouped_velocity.png", 0.48)]):
+MEAN_FRAC = 0.88  # m2_mean_check: share of the column width
+for i, (title, eq, eqf, figs) in enumerate([
+        ("A. Condition response embedding", "m3_eq_embedding.png", 0.96,
+         [(None, None, "m1_embedding_matrices.png", 0.44),
+          ("Case study", "Predicted vs measured mean shift at two held-out doses", "m2_mean_check.png", MEAN_FRAC)]),
+        ("B. Condition-grouped velocity matching", "m4_eq_grouped.png", 0.74, [])]):
     if i:
         y = rule(y)
     y += text(d, x, y, w, title, 38, 1.25, True) + 6
     y += 4 + paste(img, eq, x, y + 4, w, eqf) + 6 + 6
-    y += 4 + paste(img, mat, x, y + 4, w, matf)
+    for label, ftitle, fname, figf in figs:
+        if ftitle:
+            y += 8 + fig_block(img, d, x, y + 8, w, label, ftitle, fname, figf)
+        else:
+            y += 4 + paste(img, fname, x, y + 4, w, figf)
 report = [f"left: content ends {y:.0f} (limit {BODY_BOTTOM})"]
 
 # right grid: columns = settings, rows aligned ----------------------------------------------------
@@ -143,17 +150,17 @@ for (cx, cw), name in zip(cols, ["Result 1: Unseen doses", "Result 2: Unseen dru
 y += H2 + 28
 FRAC = 0.90  # metric plots: share of the column width (case studies use the full width)
 rows = [
-    [("Main", "Ours carries 85% of the dose response", "01_dose_gain.png", FRAC),
-     ("Main", "Lowest error of all retrained models on all 9 metrics", "07_sciplex_unseen_drugs.png", FRAC)],
-    [("Case study", "CUDC-907 at a held-out 100 nM: Ours lands on the cells", "12_case_dose.png", 1.0),
-     ("Case study", "Tanespimycin in K562: Baselines stay near vehicle", "12_case_drug.png", 1.0)],
-    [("Per-metric breakdown", "Best generator on 7/12 metrics", "03_heldout_dose_metrics.png", FRAC),
-     ("Second dataset", "Tahoe-100M: Lowest on 7/10 metrics", "09_tahoe_unseen_drugs.png", 0.96)],
-    [("Second dataset", "Tahoe-100M: Lowest of all four models on all 10 metrics", "08_tahoe_heldout_dose.png", 0.90),
+    [("Main", "Dose gain on 9 validation drugs", "01_dose_gain.png", FRAC),
+     ("Main", "sci-Plex 3: error relative to vehicle cells", "07_sciplex_unseen_drugs.png", FRAC)],
+    [("Case study", "CUDC-907 at held-out 100 nM, PC1 of all genes", "12_case_dose.png", 1.0),
+     ("Case study", "Tanespimycin 10 µM in K562, PC1 of drug responses", "12_case_drug.png", 1.0)],
+    [("Per-metric breakdown", "Error relative to the adjacent-dose mixture", "03_heldout_dose_metrics.png", FRAC),
+     ("Second dataset", "Tahoe-100M: unseen drugs", "09_tahoe_unseen_drugs.png", 0.96)],
+    [("Second dataset", "Tahoe-100M: held-out doses", "08_tahoe_heldout_dose.png", 0.90),
      None],
 ]
 take = ["Real cells from neighbouring doses beat every existing generator, on every metric.",
-        "Learning the whole condition makes the generator follow dose.",
+        "Ours follows dose: it carries 85% of the measured dose response (CellFlow 50%).",
         "Unseen doses: best generator on most metrics, but not on DE genes.",
         "Unseen drugs: ahead of every baseline on all-gene metrics; gains on the top DE genes are modest."]
 for r, row in enumerate(rows):
@@ -188,5 +195,6 @@ for i, ln in enumerate(foot):
     d.text((72, BODY_BOTTOM + 10 + i * 28), ln, font=font(22), fill=IRON)
 out = sys.argv[1]
 img.save(out)
+img.convert("RGB").save(out.replace(".png", ".pdf"), resolution=W / 48)  # 48 x 36 in page
 img.resize((W // 2, H // 2), Image.LANCZOS).save(out.replace(".png", "_half.png"))
 print("\n".join(report))

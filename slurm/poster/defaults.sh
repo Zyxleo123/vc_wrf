@@ -14,6 +14,7 @@ export REPO="${REPO:-/zfsauton2/home/yixiz/vc_wrf}"
 export VENV="${VENV:-$REPO/.venv}"
 export FONT_DIR="${FONT_DIR:-/zfsauton/scratch/yixiz/envs/fonts/liberation}"   # Liberation Sans (Arial metrics)
 export POSTER_ROOT="${POSTER_ROOT:-$REPO/results/poster}"
+export POSTER_STAGES="${POSTER_STAGES:-figs}"                 # "mean figs" also rebuilds mean_check.npz
 export POSTER_ONLY="${POSTER_ONLY:-}"                      # space-separated figure names; empty = all
 export POSTER_STD_OURS="${POSTER_STD_OURS:-ours_v2_cal_cv}" # sci-Plex 3 benchmark arm (ours_v2s_cal_cv = structure only)
 export POSTER_TAHOE_OURS="${POSTER_TAHOE_OURS:-ours_v2s_cal_cv}"

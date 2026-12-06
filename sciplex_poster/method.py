@@ -8,10 +8,14 @@ the matrices they operate on.
                            predicts a condition's row of coordinates from its drug code and log dose
   m2_grouped_velocity      grouped velocity matching: per-cell target velocities u = x1 - x0 of one condition
                            (cells x genes) are mostly noise; their average is the condition's mean shift
+  m2_mean_check            held-out check: gene-wise mean shift of two test conditions (median and upper-quartile
+                           response size), measured vs the embedding's predicted mean vs adjacent-dose
+                           interpolation (restyled from sciplex_interp.teacher_mean_check)
 
-collect (reads the panel, ~1 min) writes results/poster/data/method.npz; draw reads only that file.
+collect (reads the panel, ~1 min) writes results/poster/data/method.npz; collect_mean writes
+results/poster/data/mean_check.npz next to it; draw reads only those files (m2_mean_check if present).
 
-usage: python -m sciplex_poster.method collect | draw [--out results/poster/fig]
+usage: python -m sciplex_poster.method collect | collect_mean | draw [--out results/poster/fig]
 """
 from __future__ import annotations
 
@@ -23,6 +27,7 @@ import numpy as np
 from .style import DOSE_RAMP, MEASURED, REPO, setup_mpl
 
 DATA = REPO / "results" / "poster" / "data" / "method.npz"
+TEACHER = REPO / "results" / "interp" / "teacher" / "autodec.npz"   # the embedding Ours uses on held-out doses
 N_GENES = 60     # genes shown in m1 (largest variance of training mean shifts)
 N_CELLS = 40     # cells shown in m2
 N_DEG = 50       # genes shown in m2 (largest |mean shift| of the condition)
@@ -78,6 +83,73 @@ def collect(out: Path) -> None:
     print(f"wrote {out}", flush=True)
 
 
+def collect_mean(out: Path) -> None:
+    """Gene-wise mean shifts of the held-out test conditions: measured, the embedding's prediction (V^T z_c from
+    labels alone) and adjacent-dose interpolation. Keeps two examples picked by response size (median and upper
+    quartile of ||measured shift||, the rule of teacher_mean_check) plus per-condition correlations for the caption."""
+    import json
+    from sciplex_interp.core import Data
+    saved = np.load(TEACHER)
+    basis = saved["basis"].astype(np.float64)
+    lookup = {tuple(json.loads(k)): c.astype(np.float64) for k, c in zip(saved["keys"], saved["coef"])}
+    data = Data()
+    control = data.ctrl_mean
+    np.testing.assert_allclose(saved["control_mean"].astype(np.float64), control, atol=1e-6)
+    recs = []
+    for task in data.tasks("test"):
+        truth = data.mean(task.target) - control
+        pred = lookup[(task.drug, task.dose)] @ basis
+        adj = ((1 - task.w_logdose) * data.mean(data.condition_of(task.drug, task.low))
+               + task.w_logdose * data.mean(data.condition_of(task.drug, task.high)) - control)
+        recs.append(dict(drug=task.drug, dose=float(task.dose), n=len(data.idx(task.target)),
+                         truth=truth, pred=pred, adj=adj))
+    ranked = sorted(recs, key=lambda r: np.linalg.norm(r["truth"]))
+    picks = [ranked[round(q * (len(ranked) - 1))] for q in (0.5, 0.75)]
+    r_pred = np.array([np.corrcoef(r["pred"], r["truth"])[0, 1] for r in recs])
+    r_adj = np.array([np.corrcoef(r["adj"], r["truth"])[0, 1] for r in recs])
+    out.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(out, drug=np.array([p["drug"] for p in picks]), dose=np.array([p["dose"] for p in picks]),
+             n=np.array([p["n"] for p in picks]), quantile=np.array(["median", "upper quartile"]),
+             truth=np.stack([p["truth"] for p in picks]), pred=np.stack([p["pred"] for p in picks]),
+             adj=np.stack([p["adj"] for p in picks]), r_pred=r_pred, r_adj=r_adj)
+    for p in picks:
+        print(f"mean check example: {p['drug']} {p['dose']:g} nM, {p['n']} cells", flush=True)
+    print(f"test conditions: {len(recs)}; median gene-wise r, prediction {np.median(r_pred):.2f}, "
+          f"adjacent {np.median(r_adj):.2f}; wrote {out}", flush=True)
+
+
+def draw_mean_check(plt, out: Path, path: Path) -> None:
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    from .figures import dose_text, short_drug
+    from .style import MEASURED_FILL, OURS, REFERENCE
+    z = np.load(path)
+    fig, axes = plt.subplots(1, 2, figsize=(13.0, 3.0), sharey=True, gridspec_kw=dict(wspace=0.07))
+    for i, ax in enumerate(axes):
+        t, p, a = z["truth"][i], z["pred"][i], z["adj"][i]
+        lo, hi = np.percentile(np.concatenate([t, p, a]), [0.02, 99.98])
+        bins = np.linspace(lo, hi, 56)
+        ax.hist(t, bins=bins, density=True, histtype="stepfilled", facecolor=MEASURED_FILL, edgecolor="#595959",
+                lw=1.6, zorder=1)
+        ax.hist(a, bins=bins, density=True, histtype="step", color=REFERENCE, lw=2.4, ls=(0, (4, 2.5)), zorder=2)
+        ax.hist(p, bins=bins, density=True, histtype="step", color=OURS, lw=3.0, zorder=3)
+        ax.set_yscale("log")
+        ax.set_xlim(lo, hi)
+        ax.set_title(f"{short_drug(str(z['drug'][i]))}, {dose_text(float(z['dose'][i]))}", fontsize=20, loc="left",
+                     pad=6)
+    axes[0].set_ylim(8e-3, 60)
+    axes[0].set_yticks([1e-2, 1e-1, 1, 10])
+    axes[0].set_ylabel("Density of genes")
+    for ax in axes:
+        ax.set_xlabel("Gene mean shift from vehicle", fontsize=21)
+    handles = [Patch(facecolor=MEASURED_FILL, edgecolor="#595959", label="Measured"),
+               Line2D([], [], color=OURS, lw=3.5, label="Embedding prediction"),
+               Line2D([], [], color=REFERENCE, lw=2.8, ls=(0, (4, 2.5)), label="Adjacent-dose interpolation")]
+    fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 0.99), ncol=3, fontsize=20,
+               handlelength=1.6, columnspacing=1.4)
+    _save(plt, fig, out, "m2_mean_check")
+
+
 def _save(plt, fig, out: Path, name: str) -> None:
     for ext in ("pdf", "png"):
         fig.savefig(out / f"{name}.{ext}", dpi=300)
@@ -119,39 +191,31 @@ def draw(out: Path, data_path: Path = DATA) -> None:
     lim_a = np.percentile(np.abs(coef), 98)
     lim_v = np.percentile(np.abs(basis), 98)
     fig = plt.figure(figsize=(8.6, 5.6))
-    # columns: dose strip | delta | "=" | coef | "x" | basis
-    widths = [1.3, G, 7, K * 1.6, 7, G]
-    gs = fig.add_gridspec(3, 6, width_ratios=widths, height_ratios=[(C - K) / 2, K, (C - K) / 2], wspace=0.05,
+    # columns: delta | "=" | coef | "x" | basis
+    widths = [G, 7, K * 1.6, 7, G]
+    gs = fig.add_gridspec(3, 5, width_ratios=widths, height_ratios=[(C - K) / 2, K, (C - K) / 2], wspace=0.05,
                           hspace=0.0, left=0.05, right=0.99, top=0.88, bottom=0.08)
-    levels = sorted(set(dose))
-    dcmap = ListedColormap(DOSE_RAMP[-len(levels):])
     ax = fig.add_subplot(gs[:, 0])
-    ax.imshow(np.searchsorted(levels, dose)[:, None], aspect="auto", cmap=dcmap, interpolation="nearest")
-    ax.set_xticks([]); ax.set_yticks([])
-    ax.set_ylabel(f"{C} training conditions")
-    ax.set_title("dose", fontsize=20, pad=8)
-    for s in ax.spines.values():
-        s.set_visible(False)
-    ax = fig.add_subplot(gs[:, 1])
     im = ax.imshow(delta, aspect="auto", cmap=cmap, norm=TwoSlopeNorm(0, -lim_d, lim_d), interpolation="nearest")
     ax.set_xticks([]); ax.set_yticks([])
     ax.set_title("Mean shifts  $\\Delta$", fontsize=24, pad=10)
     ax.set_xlabel("genes")
-    ax = fig.add_subplot(gs[:, 2]); ax.axis("off")
+    ax.set_ylabel("training conditions")
+    ax = fig.add_subplot(gs[:, 1]); ax.axis("off")
     ax.text(0.5, 0.5, "≈", ha="center", va="center", fontsize=54, transform=ax.transAxes)
-    ax = fig.add_subplot(gs[:, 3])
+    ax = fig.add_subplot(gs[:, 2])
     ax.imshow(coef, aspect="auto", cmap=cmap, norm=TwoSlopeNorm(0, -lim_a, lim_a), interpolation="nearest")
     ax.set_xticks([]); ax.set_yticks([])
-    ax.set_title("Coords  $a_c$", fontsize=24, pad=10)
-    ax.set_xlabel(f"{K} coords")
-    ax = fig.add_subplot(gs[:, 4]); ax.axis("off")
+    ax.set_title("Embedding\nmatrix  $\\mathbf{Z}_c$", fontsize=24, pad=10)
+    ax.set_xlabel("$k$ coords")
+    ax = fig.add_subplot(gs[:, 3]); ax.axis("off")
     ax.text(0.5, 0.5, "×", ha="center", va="center", fontsize=46, transform=ax.transAxes)
-    ax = fig.add_subplot(gs[1, 5])
+    ax = fig.add_subplot(gs[1, 4])
     ax.imshow(basis, aspect="auto", cmap=cmap, norm=TwoSlopeNorm(0, -lim_v, lim_v), interpolation="nearest")
     ax.set_xticks([]); ax.set_yticks([])
-    ax.set_title("Directions  $V$", fontsize=24, pad=10)
+    ax.set_title("Top-$k$ eigenvectors\nof $\\Delta$:  $V$", fontsize=24, pad=10)
     ax.set_xlabel("genes")
-    for s in fig.axes[1:]:
+    for s in fig.axes:
         for sp in s.spines.values():
             sp.set_linewidth(1.2)
     _save(plt, fig, out, "m1_embedding_matrices")
@@ -179,15 +243,24 @@ def draw(out: Path, data_path: Path = DATA) -> None:
     fig.axes[-1].set_xlabel(f"top {u.shape[1]} genes of the condition", fontsize=24)
     _save(plt, fig, out, "m2_grouped_velocity")
 
+    # m2_mean_check: held-out mean shifts, from collect_mean ----------------------------------------
+    mean_path = data_path.parent / "mean_check.npz"
+    if mean_path.exists():
+        draw_mean_check(plt, out, mean_path)
+    else:
+        print(f"skip m2_mean_check: {mean_path} missing (run collect_mean)", flush=True)
+
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("stage", choices=["collect", "draw", "all"])
+    p.add_argument("stage", choices=["collect", "collect_mean", "draw", "all"])
     p.add_argument("--data", default=str(DATA))
     p.add_argument("--out", default=str(REPO / "results" / "poster" / "fig"))
     a = p.parse_args(argv)
     if a.stage in ("collect", "all"):
         collect(Path(a.data))
+    if a.stage in ("collect_mean", "all"):
+        collect_mean(Path(a.data).parent / "mean_check.npz")
     if a.stage in ("draw", "all"):
         out = Path(a.out)
         out.mkdir(parents=True, exist_ok=True)
