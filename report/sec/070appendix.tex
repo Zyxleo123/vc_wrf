@@ -1,3 +1,14 @@
+\subsection{Experimental details}
+\label{sec:details}
+
+\noindent\textbf{Data.} The HDAC panel uses the doses 10, 100, 1{,}000 and 10{,}000\,nM, about 100--300 cells per condition and 2{,}085 genes. The standard sci-Plex~3 benchmark covers A549, K562 and MCF7 with 2{,}000 genes. The Tahoe-100M subset covers A549, SW480, PANC-1, A498 and A-172 at 0.05, 0.5 and 5\,$\mu$M with 2{,}000 highly variable genes; because each Tahoe-100M plate carries essentially one dose, every condition is compared with the vehicle cells of its own plate.
+
+\noindent\textbf{Models.} The flow of Ours operates in a latent space of 50 principal components and the 20 response directions, with the remaining training settings shared across benchmarks. On the benchmarks with unseen drugs, the drug label given to the flow is a Uni-Mol embedding and the cell line is an additional input. DOLORIS is retrained from a port of the released code whose outputs agree with the release in 23 parity checks; its mask model uses co-expression edges only, since the scGPT checkpoint of the release is not used. Published DOLORIS numbers are quoted where its paper reports the same held-out drugs. The mean of trainMean is that of the same drug at its training doses in the held-out dose setting and that of all training drugs of the cell line in the unseen drug setting.
+
+\noindent\textbf{Protocol.} Each seed keeps the checkpoint with the lowest validation MMD$^2$ (all-gene RMSE for DOLORIS). Cells are generated from vehicle cells, 512 per condition on the HDAC panel and 100 per condition on the two other benchmarks, which is the DOLORIS protocol, and scores are averaged over seeds within a condition. Bootstrap intervals resample conditions, or drug--dose wells on Tahoe-100M, where one well holds all five cell lines. The test conditions of the HDAC panel were examined in earlier stages of the project, so those results are exploratory and not a pristine hold-out.
+
+\noindent\textbf{Calibration.} First, the per-gene mean of the generated cells is corrected by the deviation of the 100 source vehicle cells from the vehicle mean of their cell line, a deviation that every condition generated from the same source cells would otherwise inherit. Second, the per-gene fraction of zeros is moved towards that of vehicle cells with the per-gene mean preserved, at a strength selected on validation conditions. The same procedure was applied to DOLORIS on Tahoe-100M, where validation selected a partial mean correction and no change of the zero fraction; the other baseline rows are not calibrated.
+
 \subsection{Unseen drug--dose--cell-line combinations}
 
 \begin{table}[htb]

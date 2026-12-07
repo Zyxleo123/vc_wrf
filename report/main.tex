@@ -36,6 +36,15 @@
 
 
 
+% Float placement: allow large floats at the top of a page and keep floats inside their own section.
+\usepackage[section]{placeins}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{5}
+
 \begin{document}
 
 \title{Population-Aware Flow Matching for Single-Cell Drug Responses at Unseen Doses and Drugs}
@@ -95,7 +104,7 @@
 
 \clearpage
 \appendix
-\section{Additional Results}
+\section{Experimental Details and Additional Results}
 \label{sec:appendix}
 \input{sec/070appendix}
 
