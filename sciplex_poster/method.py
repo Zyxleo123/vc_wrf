@@ -190,35 +190,38 @@ def draw(out: Path, data_path: Path = DATA) -> None:
     lim_d = np.percentile(np.abs(delta), 98)
     lim_a = np.percentile(np.abs(coef), 98)
     lim_v = np.percentile(np.abs(basis), 98)
-    fig = plt.figure(figsize=(8.6, 5.6))
-    # columns: delta | "=" | coef | "x" | basis
-    widths = [G, 7, K * 1.6, 7, G]
-    gs = fig.add_gridspec(3, 5, width_ratios=widths, height_ratios=[(C - K) / 2, K, (C - K) / 2], wspace=0.05,
-                          hspace=0.0, left=0.05, right=0.99, top=0.88, bottom=0.08)
-    ax = fig.add_subplot(gs[:, 0])
-    im = ax.imshow(delta, aspect="auto", cmap=cmap, norm=TwoSlopeNorm(0, -lim_d, lim_d), interpolation="nearest")
-    ax.set_xticks([]); ax.set_yticks([])
-    ax.set_title("Mean shifts  $\\Delta$", fontsize=24, pad=10)
-    ax.set_xlabel("genes")
-    ax.set_ylabel("training conditions")
-    ax = fig.add_subplot(gs[:, 1]); ax.axis("off")
-    ax.text(0.5, 0.5, "≈", ha="center", va="center", fontsize=54, transform=ax.transAxes)
-    ax = fig.add_subplot(gs[:, 2])
-    ax.imshow(coef, aspect="auto", cmap=cmap, norm=TwoSlopeNorm(0, -lim_a, lim_a), interpolation="nearest")
-    ax.set_xticks([]); ax.set_yticks([])
-    ax.set_title("Embedding\nmatrix  $\\mathbf{Z}_c$", fontsize=24, pad=10)
-    ax.set_xlabel("$k$ coords")
-    ax = fig.add_subplot(gs[:, 3]); ax.axis("off")
-    ax.text(0.5, 0.5, "×", ha="center", va="center", fontsize=46, transform=ax.transAxes)
-    ax = fig.add_subplot(gs[1, 4])
-    ax.imshow(basis, aspect="auto", cmap=cmap, norm=TwoSlopeNorm(0, -lim_v, lim_v), interpolation="nearest")
-    ax.set_xticks([]); ax.set_yticks([])
-    ax.set_title("Top-$k$ eigenvectors\nof $\\Delta$:  $V$", fontsize=24, pad=10)
-    ax.set_xlabel("genes")
-    for s in fig.axes:
-        for sp in s.spines.values():
-            sp.set_linewidth(1.2)
-    _save(plt, fig, out, "m1_embedding_matrices")
+    # m1_embedding_matrices: landscape; m1_embedding_matrices_tall: the poster slot under v_theta (preview.py)
+    for name, size in (("m1_embedding_matrices", (8.6, 5.6)), ("m1_embedding_matrices_tall", (4.8, 5.6))):
+        tall = name.endswith("tall")
+        fig = plt.figure(figsize=size)
+        # columns: delta | "=" | coef | "x" | basis
+        widths = [G, 13, K * 1.6, 13, G] if tall else [G, 7, K * 1.6, 7, G]
+        gs = fig.add_gridspec(3, 5, width_ratios=widths, height_ratios=[(C - K) / 2, K, (C - K) / 2], wspace=0.05,
+                              hspace=0.0, left=0.09 if tall else 0.05, right=0.99, top=0.86 if tall else 0.88, bottom=0.07 if tall else 0.08)
+        ax = fig.add_subplot(gs[:, 0])
+        im = ax.imshow(delta, aspect="auto", cmap=cmap, norm=TwoSlopeNorm(0, -lim_d, lim_d), interpolation="nearest")
+        ax.set_xticks([]); ax.set_yticks([])
+        ax.set_title("Mean\nshifts  $\\Delta$" if tall else "Mean shifts  $\\Delta$", fontsize=24, pad=10)
+        ax.set_xlabel("genes")
+        ax.set_ylabel("training conditions")
+        ax = fig.add_subplot(gs[:, 1]); ax.axis("off")
+        ax.text(0.5, 0.5, "≈", ha="center", va="center", fontsize=54, transform=ax.transAxes)
+        ax = fig.add_subplot(gs[:, 2])
+        ax.imshow(coef, aspect="auto", cmap=cmap, norm=TwoSlopeNorm(0, -lim_a, lim_a), interpolation="nearest")
+        ax.set_xticks([]); ax.set_yticks([])
+        ax.set_title("$\\mathbf{Z}_c$" if tall else "Embedding\nmatrix  $\\mathbf{Z}_c$", fontsize=28 if tall else 24, pad=10)
+        ax.set_xlabel("$k$" if tall else "$k$ coords")
+        ax = fig.add_subplot(gs[:, 3]); ax.axis("off")
+        ax.text(0.5, 0.5, "×", ha="center", va="center", fontsize=46, transform=ax.transAxes)
+        ax = fig.add_subplot(gs[1, 4])
+        ax.imshow(basis, aspect="auto", cmap=cmap, norm=TwoSlopeNorm(0, -lim_v, lim_v), interpolation="nearest")
+        ax.set_xticks([]); ax.set_yticks([])
+        ax.set_title("Singular\nvectors  $V$" if tall else "Top-$k$ singular\nvectors of $\\Delta$:  $V$", fontsize=24, pad=10)
+        ax.set_xlabel("genes")
+        for s in fig.axes:
+            for sp in s.spines.values():
+                sp.set_linewidth(1.2)
+        _save(plt, fig, out, name)
 
     # m2: per-cell targets vs their average ---------------------------------------------------------
     u, um, dc = z["u"], z["u_mean"], z["d_c"]

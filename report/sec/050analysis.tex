@@ -24,10 +24,10 @@ Averages over conditions do not reveal whether the shape of a generated populati
     \toprule
      Validation (9 conditions) & MMD$^2$ & RMSE top-50 & RMSE all genes & RMSE prolif. \\
     \midrule
-    Both (Ours) & \textbf{0.0070} & \textbf{0.174} & \textbf{0.044} & \textbf{0.072} \\
+    Ours (both) & \textbf{0.0070} & \textbf{0.174} & \textbf{0.044} & \textbf{0.072} \\
     Without grouped velocity matching & 0.0072 & 0.177 & \textbf{0.044} & 0.074 \\
     Without condition response embedding & 0.0107 & 0.198 & 0.049 & 0.075 \\
-    Neither (matched baseline) & 0.0123 & 0.207 & 0.050 & 0.077 \\
+    Flow matching backbone (neither) & 0.0123 & 0.207 & 0.050 & 0.077 \\
     CellFlow (published recipe) & 0.0193 & 0.229 & 0.058 & 0.076 \\
     \midrule
     Removing grouped velocity matching & $+0.0002$ [$-$0.0004, 0.0009] & $+0.003$ [$-$0.001, 0.008] & $-0.0005$ [$-$0.0014, 0.0005] & $+0.002$ [0.001, 0.003] \\
@@ -38,9 +38,7 @@ Averages over conditions do not reveal whether the shape of a generated populati
     \label{tab:ablation}
 \end{table}
 
-Table~\ref{tab:ablation} removes each component from Ours on the HDAC panel. Removing the condition response embedding raises MMD$^2$ from 0.0070 to 0.0107 and increases all four errors, with every interval excluding zero, whereas removing grouped velocity matching changes only the error on proliferation genes by a separable amount. Most of the measurable benefit is thus attributable to the embedding. The matched baseline, which has neither component but shares the remaining training settings of Ours, also has a lower error than the published CellFlow recipe (MMD$^2$ 0.0123 against 0.0193), so part of the difference between Ours and CellFlow in Table~\ref{tab:dose_sciplex} originates from training settings.
-
-The uncalibrated rows of Tables~\ref{tab:dose_tahoe}--\ref{tab:drug_tahoe} show that calibration mainly lowers the all-gene RMSE and E-distance (an all-gene E-distance of 0.158 against 0.413 on the held-out doses of Tahoe-100M), where the deviation of the 100 source cells from the vehicle mean is of the same order as the drug effect, and changes the DE-gene metrics little.
+Table~\ref{tab:ablation} removes each component from Ours on the HDAC panel. Removing the condition response embedding raises MMD$^2$ from 0.0070 to 0.0107 and increases all four errors, with every interval excluding zero, whereas removing grouped velocity matching changes only the error on proliferation genes by a separable amount. Most of the measurable benefit is thus attributable to the embedding. The flow matching backbone, which has neither component but shares the remaining training settings of Ours, also has a lower error than the published CellFlow recipe (MMD$^2$ 0.0123 against 0.0193), so part of the difference between Ours and CellFlow in Table~\ref{tab:dose_sciplex} originates from training settings.
 
 % --- Further analyses (added by the analysis experiments) go below this line. ---
 
@@ -54,7 +52,7 @@ The uncalibrated rows of Tables~\ref{tab:dose_tahoe}--\ref{tab:drug_tahoe} show 
     \label{tab:abl_test}
 \end{table}
 
-Table~\ref{tab:abl_test} repeats the ablation on the 17 test doses of the HDAC panel and on the nine unseen drugs of the standard sci-Plex~3 benchmark. On the test doses, adding the embedding to the backbone lowers MMD$^2$ from 0.0169 to 0.0111, whereas grouped velocity matching alone leaves it near the level of the backbone (0.0163); on the unseen drugs, the embedding lowers the RMSE on the top-20 DE genes from 0.164 to 0.154, and grouped velocity matching alone again leaves it unchanged. In both settings, Ours and the model with the embedding alone are not separated except on the all-gene RMSE of the HDAC panel, so that the test conditions confirm the attribution of Table~\ref{tab:ablation}.
+Table~\ref{tab:abl_test} repeats the ablation on the 17 test doses of the HDAC panel and on the nine unseen drugs of the standard sci-Plex~3 benchmark. On the test doses, adding the embedding to the backbone lowers MMD$^2$ from 0.0169 to 0.0111, whereas grouped velocity matching alone leaves it near the level of the backbone (0.0163); on the unseen drugs, the embedding lowers the RMSE on the top-20 DE genes from 0.164 to 0.154, and grouped velocity matching alone again leaves it unchanged. In both settings, the errors of Ours and of the model with the embedding alone are not separated, except that on the test doses of the HDAC panel the all-gene RMSE of the embedding alone is lower (0.0487 against 0.0504), so that the test conditions confirm the attribution of Table~\ref{tab:ablation} and show no reduction in error from grouped velocity matching that is separated from zero.
 
 \subsection{Sensitivity to the weight $\lambda$, the group size $n$ and the embedding size $k$}
 \label{sec:abl_hparams}
@@ -87,7 +85,7 @@ Table~\ref{tab:abl_test} repeats the ablation on the 17 test doses of the HDAC p
 \begin{table}[htb]
     \centering
     \resizebox{\linewidth}{!}{\input{tab/abl_embedding}}
-    \caption{Construction of the unseen-drug embedding on the standard sci-Plex~3 benchmark (108 conditions). Embedding alone: no flow; size ratio as in Table~\ref{tab:meancase}. Generated cells: a flow trained with that embedding, calibrated (three seeds); stars as in Table~\ref{tab:abl_test}. The oracle row gives the trained model of Ours the measured held-out shift and serves as a reference only.}
+    \caption{Construction of the unseen-drug embedding on the standard sci-Plex~3 benchmark (108 conditions). Embedding alone: no flow; size ratio: mean over conditions of the norm of the estimated shift over that of the measured one (Table~\ref{tab:meancase} gives the median). Generated cells: a flow trained with that embedding, calibrated (three seeds); stars as in Table~\ref{tab:abl_test}. The oracle row gives the trained model of Ours the measured held-out shift and serves as a reference only.}
     \label{tab:abl_embedding}
 \end{table}
 

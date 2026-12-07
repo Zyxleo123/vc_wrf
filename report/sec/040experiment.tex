@@ -42,7 +42,7 @@
     \label{tab:dose_sciplex}
 \end{table}
 
-\noindent\textbf{Errors at the test doses of the HDAC panel.} On the 17 held-out test doses (Table~\ref{tab:dose_sciplex}), the error of Ours is lower than that of CellFlow on all twelve metrics and lower than that of chemCPA on eleven, and among the generators it is the lowest on seven, while DOLORIS has the lowest error on the four remaining DE-gene metrics. Relative to the adjacent-dose mixture, the mean error of Ours is lower on four metrics (MMD$^2$ 0.0115 against 0.0170), although only the difference in the all-gene E-distance has an interval that excludes zero, and the mixture retains the lower error on the DE-gene and proliferation metrics. The mean error of each of the three baselines is above that of the mixture on every metric.
+\noindent\textbf{Errors at the test doses of the HDAC panel.} On the 17 held-out test doses (Table~\ref{tab:dose_sciplex}), the error of Ours is lower than that of CellFlow on all twelve metrics and lower than that of chemCPA on eleven, and among the generators it is the lowest on seven, while DOLORIS has the lowest error on the E-distance and EMD of the top-20 and top-40 DE genes and chemCPA on the proliferation RMSE. Relative to the adjacent-dose mixture, the mean error of Ours is lower on four metrics (MMD$^2$ 0.0115 against 0.0170), although only the difference in the all-gene E-distance has an interval that excludes zero, and the mixture has the lower error on the all-gene EMD, on the six DE-gene metrics and on the proliferation RMSE. The mean error of each of the three baselines is above that of the mixture on every metric.
 
 \begin{table}[htb]
     \centering

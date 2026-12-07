@@ -48,7 +48,7 @@ def boot_mean(v: np.ndarray, seed: int = 0) -> tuple[float, float, float]:
 
 # ---- figure 1: pilot result and method ---------------------------------------------------------------
 PILOT = [("mmd2", "MMD$^2$"), ("rmse_all", "RMSE\nall genes"), ("rmse_de20", "RMSE\ntop-20 DE")]
-PILOT_ROWS = [("adjacent", "Adjacent-dose\nmixture\n(learning-free\ntrivial baseline)", REFERENCE, "v"), ("cellflow", "CellFlow", METHOD["cellflow"][1], "s"),
+PILOT_ROWS = [("adjacent", "Adjacent-dose\nmixture\n(learning-free)", REFERENCE, "v"), ("cellflow", "CellFlow", METHOD["cellflow"][1], "s"),
               ("chemcpa", "chemCPA", METHOD["chemcpa"][1], "^"), ("doloris_v1_bestval", "DOLORIS", METHOD["doloris"][1], "D")]
 TEASER_H = 3.45  # in
 HEAD_Y = TEASER_H - 0.07   # top of the column headings
@@ -84,7 +84,7 @@ def draw_pilot(fig, scores: Path) -> None:
             hi = max(hi, up)
         ax.set_ylim(-0.6, len(PILOT_ROWS) - 0.4)
         ax.set_xlim(0, hi * 1.08)
-        ax.axvspan(base, hi * 1.08, color="#F2F2F2", lw=0, zorder=0)   # higher error than the trivial baseline
+        ax.axvspan(base, hi * 1.08, color="#F2F2F2", lw=0, zorder=0)   # higher error than the learning-free mixture
         t = nice_tick(hi * 1.08)
         ax.set_xticks([0, t], ["0", f"{t:g}"], fontsize=SMALL - 0.5)
         ax.set_xticks([t / 2], minor=True)
@@ -97,7 +97,7 @@ def draw_pilot(fig, scores: Path) -> None:
         ax.spines["left"].set_visible(False)
     xm = left + 1.5 * aw + gap
     fig.text(*frac(xm, 0.47), "Error on held-out doses (lower is better)", ha="center", va="center", fontsize=SMALL)
-    fig.text(*frac(xm, 0.20), "Every generator has a higher error than\nthe trivial baseline on all three metrics",
+    fig.text(*frac(xm, 0.20), "Every generator has a higher error than\nthe learning-free mixture on all three metrics",
              ha="center", va="center", fontsize=SMALL, color=OURS, linespacing=1.1)
 
 
@@ -186,9 +186,9 @@ def draw_method(plt, fig, data: Path) -> None:
     text((xv0 + xv1) / 2, (fy0 + fy1 + vh) / 2 + 0.04, "top-$k$ $V$", va="bottom", fontsize=small - 0.5)
     text(cx, 1.98, r"$z_c = f_\varphi(e_d, \log s) \approx V(\mu_c - \mu_0)$", fontsize=eq - 2, color=C)
 
-    # unseen drugs: a similarity-weighted pool of seen drugs' embeddings at the same dose
-    text(c1[0] + 0.02, 1.84, "unseen drug: pool seen drugs at dose $s$,", ha="left", fontsize=small, color=NOTE, style="italic")
-    text(c1[0] + 0.02, 1.72, "weighted by drug similarity", ha="left", fontsize=small, color=NOTE, style="italic")
+    # unseen drugs: a similarity-weighted pool of seen drugs at the same dose, combined with a ridge regression (Eq. 5)
+    text(c1[0] + 0.02, 1.84, "unseen drug: pool seen drugs at dose $s$", ha="left", fontsize=small, color=NOTE, style="italic")
+    text(c1[0] + 0.02, 1.72, "by similarity, plus a ridge fit on $\\phi(d)$", ha="left", fontsize=small, color=NOTE, style="italic")
     rows = [int(r) for r in np.argsort(-np.abs(coef).sum(1))[[2, 6, 12]]]
     w = np.array([0.6, 0.3, 0.1])
     vmax = lim(coef)
@@ -202,7 +202,8 @@ def draw_method(plt, fig, data: Path) -> None:
     pooled = (w[:, None] * coef[rows]).sum(0)[None, :]
     heat(bx1 + 0.26, ys[1], c1[1] - 0.02, ys[1] + bh, pooled, edge=C, vmax=vmax * 0.6)
     text(bx0 - 0.02, ys[2] - 0.035, r"$z_{d',s}$ of seen drugs $d'$", ha="left", va="top", fontsize=small - 0.5)
-    text(cx, 1.03, r"$z_c = \sum_{d'} w_{d'} z_{d',s}$, $w_{d'} \propto e^{\kappa(d,d')/\tau}$", fontsize=eq - 2.5, color=C)
+    text((bx1 + 0.26 + c1[1] - 0.02) / 2, ys[1] + bh + 0.025, r"$z^{\mathrm{sim}}$", va="bottom", fontsize=small - 0.5, color=C)
+    text(cx, 1.03, r"$z_c = g\,(\beta\, z^{\mathrm{sim}} + (1-\beta)\, z^{\mathrm{ridge}})$", fontsize=eq - 2.5, color=C)
 
     # the embedding of either kind enters the velocity field
     sx0, sx1, sy0, sy1 = c1[0] + 0.24, c1[1] - 0.24, 0.62, 0.71
@@ -253,7 +254,7 @@ def fig_teaser(plt, data: Path, out: Path) -> None:
     draw_method(plt, fig, data)
     panel_label(fig, 0.0, 0.995, "a")
     panel_label(fig, 2.60 / TEXT_W, 0.995, "b")
-    fig.text(*frac(1.40, HEAD_Y), "Pilot study on held-out doses:\nexisting generators vs. a trivial baseline", ha="center", va="top", fontsize=BASE,
+    fig.text(*frac(1.40, HEAD_Y), "Pilot study on held-out doses:\nexisting generators vs. a learning-free mixture", ha="center", va="top", fontsize=BASE,
              fontweight="bold", linespacing=1.05)
     save(plt, fig, out, "fig1_teaser")
 

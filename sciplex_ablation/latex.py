@@ -184,7 +184,7 @@ def embedding(T: Path, out: Path) -> None:
     lines = ["\\begin{tabular}{lcccccc}", "\\toprule",
              " & \\multicolumn{3}{c}{Embedding alone} & \\multicolumn{3}{c}{Generated cells} \\\\",
              "\\cmidrule(lr){2-4}\\cmidrule(lr){5-7}",
-             " & Cosine $\\uparrow$ & RMSE all & Size ratio & MMD$^2$ & RMSE all & RMSE DE20 \\\\", "\\midrule"]
+             " & Cosine $\\uparrow$ & RMSE all & Mean size ratio & MMD$^2$ & RMSE all & RMSE DE20 \\\\", "\\midrule"]
     for i, (label, a, g) in enumerate(rows):
         if i in (1, 6):
             lines.append("\\midrule")

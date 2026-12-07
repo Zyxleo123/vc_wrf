@@ -108,6 +108,28 @@ def entry(key_or_label, values, lo=None, hi=None, color=None, marker=None, face=
                 big=big)
 
 
+def boot_mean(x: np.ndarray, seed: int = 0) -> tuple[float, float, float]:
+    """mean over conditions with a 95% bootstrap CI that resamples conditions."""
+    rng = np.random.default_rng(seed)
+    m = x[rng.integers(0, len(x), (N_BOOT, len(x)))].mean(1)
+    lo, hi = np.percentile(m, [2.5, 97.5])
+    return float(x.mean()), float(lo), float(hi)
+
+
+def raw_entry(per: pd.DataFrame, method: str, ref: str, cols: list[str], key, **kw):
+    """Absolute errors of `method`, averaged over the conditions it shares with `ref` (same set as paired_entry)."""
+    a, b = per.loc[method], per.loc[ref]
+    conds = a.index.intersection(b.index)
+    v, lo, hi = zip(*[boot_mean(a.loc[conds, m].to_numpy()) for m in cols])
+    return entry(key, v, lo, hi, **kw), len(conds)
+
+
+def ref_values(per: pd.DataFrame, ref: str, conds_of: str, cols: list[str]) -> np.ndarray:
+    """The reference's mean error on the conditions shared with `conds_of` (the dashed line of metric_panels)."""
+    conds = per.loc[conds_of].index.intersection(per.loc[ref].index)
+    return per.loc[ref].loc[conds, cols].mean().to_numpy()
+
+
 def paired_entry(per: pd.DataFrame, method: str, ref: str, cols: list[str], key, **kw):
     a, b = per.loc[method], per.loc[ref]
     conds = a.index.intersection(b.index)
@@ -125,7 +147,7 @@ def retrained_baselines(per: pd.DataFrame, ref: str, cols: list[str], suffix: st
     have = set(per.index.get_level_values(0))
     for key, method in BASELINE_RUNS.items():
         if method in have:
-            e, n = paired_entry(per, method, ref, cols, key)
+            e, n = raw_entry(per, method, ref, cols, key)  # absolute errors, like every other entry
             e["label"] = METHOD[key][0] + suffix
             out.append(e)
             print(f"  + {method}: {n} conditions", flush=True)
@@ -189,6 +211,82 @@ def metric_strip(plt, groups, entries, ref_label, width, height=6.4, ncol=None, 
     return fig, ax
 
 
+def metric_panels(plt, groups, entries, ref_label, ref_vals, width, height=6.4, ncol=None, label_size=21):
+    """Absolute errors: one small axis per metric (each on its own log scale, so equal ratios look equal), one marker
+    per method with its 95% CI, the reference (mixture or vehicle cells) as a dashed line, and Ours' value printed
+    above each axis."""
+    from matplotlib.lines import Line2D
+    metrics = [m for _, ms in groups for m in ms]
+    ref = dict(zip(metrics, ref_vals))
+    fig = plt.figure(figsize=(width, height))
+    ncol = ncol or min(len(entries) + 1, 3)
+    rows = -(-(len(entries) + 1) // ncol)
+    L, R, B = 0.07, 0.995, 1.05 / height   # bottom: metric names and group labels, in inches
+    T = 1 - (0.5 * rows + 0.45) / height   # legend rows, then the row of Ours' values
+    gap_in, gap_grp = 0.04, 0.045      # between axes (room for tick labels), extra between groups
+    n_gaps = len(metrics) - 1
+    n_grp = len(groups) - 1
+    aw = (R - L - n_gaps * gap_in - n_grp * gap_grp) / len(metrics)
+    n = len(entries)
+    offs = np.linspace(-0.3, 0.3, n) if n > 1 else [0.0]
+    x0, centres, axes = L, [], {}
+    for gi, (g, ms) in enumerate(groups):
+        start = x0
+        for m in ms:
+            axes[m] = fig.add_axes([x0, B, aw, T - B])
+            x0 += aw + gap_in
+        centres.append((g, (start + x0 - gap_in) / 2))
+        x0 += gap_grp
+    def log_ticks(lo, hi):
+        pick = lambda cs: [c * 10.0 ** k for k in range(-5, 4) for c in cs if lo <= c * 10.0 ** k <= hi]
+        for cs in ((1,), (1, 2, 5), (1, 1.5, 2, 3, 4, 5, 6, 7, 8)):
+            t = pick(cs)
+            if len(t) >= 2:
+                return [t[0], t[-1]]  # two labelled ticks per axis
+        return pick((1, 1.5, 2, 3, 4, 5, 6, 7, 8))
+    for j, m in enumerate(metrics):
+        ax = axes[m]
+        top = bot = ref[m]
+        for e, off in zip(entries, offs):
+            v = e["values"][j]
+            if e["lo"] is not None:
+                ax.plot([off, off], [e["lo"][j], e["hi"][j]], color=e["color"], lw=2.4, zorder=2,
+                        solid_capstyle="butt")
+                top, bot = max(top, e["hi"][j]), min(bot, e["lo"][j])
+            top, bot = max(top, v), min(bot, v)
+            ax.scatter([off], [v], s=200 if e["big"] else 120, marker=e["marker"], zorder=4 if e["big"] else 3,
+                       facecolors=e["color"] if e["face"] == "full" else "white",
+                       edgecolors=e["color"] if e["face"] != "full" else "white",
+                       linewidths=2.0 if e["face"] != "full" else 0.8)
+        ax.axhline(ref[m], color="black", lw=1.6, ls=(0, (4, 2.5)), zorder=1)
+        ax.set_xlim(-0.5, 0.5)
+        ax.set_yscale("log")
+        lo, hi = bot / 1.15, top * 1.15
+        ax.set_ylim(lo, hi)
+        tk = log_ticks(lo, hi)
+        ax.set_yticks(tk, [f"{t:g}".replace("0.", ".", 1) if t < 1 else f"{t:g}" for t in tk])
+        ax.minorticks_off()
+        ax.tick_params(axis="y", labelsize=19, length=4, pad=2)
+        ax.set_xticks([])
+        ax.set_xlabel(TICK[m], fontsize=label_size, labelpad=14)
+        for sp in ("top", "right"):
+            ax.spines[sp].set_visible(False)
+        ours_e = [e for e in entries if e["big"]]
+        if ours_e:
+            v = ours_e[0]["values"][j]
+            ax.text(0.5, 1.02, f"{v:.3f}".replace("0.", ".", 1), transform=ax.transAxes, ha="center", va="bottom", fontsize=21,
+                    color=ours_e[0]["color"], fontweight="bold")
+    for g, c in centres:
+        if g:
+            fig.text(c, 0.015, g, ha="center", va="bottom", fontsize=23, fontweight="bold")
+    fig.text(0.006, (B + T) / 2, "Mean error", rotation=90, ha="left", va="center", fontsize=22)
+    handles = [legend_handle(e["label"], e["color"], e["marker"], e["face"]) for e in entries]
+    handles.append(Line2D([], [], color="black", lw=1.6, ls=(0, (4, 2.5)), label=ref_label[0].upper() + ref_label[1:]))
+    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, 1.0), ncol=ncol,
+               handletextpad=0.3, columnspacing=1.2, frameon=False)
+    return fig, axes
+
+
 # ---- 01, 02: dose response --------------------------------------------------------------------------
 def fig_dose_gain(plt, dose_dir: Path, out: Path) -> None:
     table = pd.read_csv(dose_dir / "gain_by_drug.csv")
@@ -219,7 +317,7 @@ def fig_dose_gain(plt, dose_dir: Path, out: Path) -> None:
     lo = min(-0.15, float(np.nanmin(gain[[DOSE_MODEL[k] for k in order]].to_numpy())) - 0.05)
     ax.set_xlim(lo, 1.35)
     ax.set_xticks([0, 0.5, 1.0])
-    ax.set_xlabel("Dose gain (0 = ignores dose, 1 = measured)")
+    ax.set_xlabel("Dose gain (0 = no dose response, 1 = measured)")
     ax.text(1.03, 1.0, "median", transform=ax.transAxes, ha="left", va="bottom", fontsize=16, color="#404040")
     wins = int((gain[ARM] > gain[["base", "gauss_v1"]].max(1)).sum())
     save(plt, fig, out, "01_dose_gain",
@@ -269,37 +367,46 @@ PANEL_COLS = ["mmd2", "rmse_mean_deg50", "rmse_mean_program"] + DOL_COLS
 
 
 def fig_heldout_dose_metrics(plt, doloris_scores: Path, out: Path) -> None:
-    per = seed_mean(doloris_scores, PANEL_COLS)
-    groups = [("", ["mmd2"]), ("RMSE", ["rmse_mean_deg50", "rmse_mean_program"])] + DOL_GROUPS
+    # the two HDAC-only RMSEs (top-50, proliferation genes) are in the report's table but left off the poster plot
+    cols = ["mmd2"] + DOL_COLS
+    per = seed_mean(doloris_scores, cols)
+    groups = [("", ["mmd2"])] + DOL_GROUPS
     keys = [("ours", "ours"), ("cellflow", "cellflow"), ("chemcpa", "chemcpa"), ("doloris", "doloris_v1_bestval")]
     entries = []
     for key, method in keys:
-        e, n = paired_entry(per, method, "adjacent", PANEL_COLS, key, big=key == "ours")
+        e, n = raw_entry(per, method, "adjacent", cols, key, big=key == "ours")
         if key == "doloris":
-            e["label"] = "DOLORIS (retrained)"
+            e["label"] = "DOLORIS"
         entries.append(e)
-    fig, ax = metric_strip(plt, groups, entries, "adjacent-dose mixture", width=14.5, ncol=4)
+    mix = ref_values(per, "adjacent", "ours", cols)
+    fig, ax = metric_panels(plt, groups, entries, "adjacent-dose mixture", mix, width=12.5, height=6.6, ncol=3,
+                            label_size=20)
     best_other = np.minimum.reduce([e["values"] for e in entries[1:4]])
     ours = entries[0]["values"]
-    beat_mix = [TICK[m].replace("\n", " ") for m, v in zip(PANEL_COLS, ours) if v < 1]
-    lose_mix = [m for m, v in zip(PANEL_COLS, ours) if v >= 1]
-    print(f"03: Ours below the mixture on {len(beat_mix)}/{len(PANEL_COLS)}; lowest generator on "
-          f"{int((ours < best_other).sum())}/{len(PANEL_COLS)}; mixture lower on {lose_mix}", flush=True)
+    beat_mix = [TICK[m].replace("\n", " ") for m, v, r in zip(cols, ours, mix) if v < r]
+    lose_mix = [m for m, v, r in zip(cols, ours, mix) if v >= r]
+    print(f"03: Ours below the mixture on {len(beat_mix)}/{len(cols)}; lowest generator on "
+          f"{int((ours < best_other).sum())}/{len(cols)}; mixture lower on {lose_mix}", flush=True)
     save(plt, fig, out, "03_heldout_dose_metrics",
-         f"Held-out doses, sci-Plex 3 ({n} test conditions, A549). Each generator's error divided by the "
-         "adjacent-dose mixture's (real cells pooled from the two neighbouring measured doses: a non-generative "
-         "reference); 95% bootstrap CI over conditions. Ours is the lowest generator on "
-         f"{int((ours < best_other).sum())}/{len(PANEL_COLS)} metrics and below the mixture on {len(beat_mix)}; on the "
-         "DE20/DE40 metrics and proliferation genes the mixture stays lower and DOLORIS beats Ours on several.")
+         f"Held-out doses, sci-Plex 3 ({n} test conditions, A549). Mean error over conditions in raw values, one "
+         "axis per metric, with a 95% bootstrap CI over conditions; dashed line: the adjacent-dose mixture (real "
+         "cells pooled from the two neighbouring measured doses, learning-free). Ours is the lowest generator on "
+         f"{int((ours < best_other).sum())}/{len(cols)} metrics and below the mixture on {len(beat_mix)}; on the "
+         "DE20/DE40 metrics the mixture stays lower and DOLORIS beats Ours on several. The report's table adds the "
+         "top-50 and proliferation-gene RMSEs (12 metrics).")
 
 
 def fig_motivation(plt, doloris_scores: Path, out: Path) -> None:
-    """Motivation: each existing generator's error divided by the adjacent-dose mixture's, as a compact heatmap."""
+    """Motivation: raw errors of the adjacent-dose mixture and the existing generators (as in the report's pilot
+    table); the shading of a generator's cell is its error divided by the mixture's."""
     from matplotlib.colors import LinearSegmentedColormap, LogNorm
     per = seed_mean(doloris_scores, PANEL_COLS)
-    rows = [("CellFlow", "cellflow"), ("chemCPA", "chemcpa"), ("DOLORIS", "doloris_v1_bestval")]
+    rows = [("Adjacent-dose\nmixture", "adjacent"), ("CellFlow", "cellflow"), ("chemCPA", "chemcpa"),
+            ("DOLORIS", "doloris_v1_bestval")]
     ref = per.loc["adjacent"]
-    R = np.array([[per.loc[m].loc[ref.index, c].mean() / ref[c].mean() for c in PANEL_COLS] for _, m in rows])
+    raw = np.array([[per.loc[m].loc[ref.index, c].mean() for c in PANEL_COLS] for _, m in rows])
+    R = raw / raw[0]
+    fmt = ["{:.3f}"] * len(PANEL_COLS)  # 3 decimals, as the report's introduction quotes these values
     groups = [("", ["mmd2"]), ("RMSE", ["rmse_mean_deg50", "rmse_mean_program"])] + DOL_GROUPS
     xs, x, centres, seps = [], 0, [], []
     for gi, (g, ms) in enumerate(groups):
@@ -313,16 +420,19 @@ def fig_motivation(plt, doloris_scores: Path, out: Path) -> None:
             x += 0.3
     cmap = LinearSegmentedColormap.from_list("steel", ["#F2F2F2", "#9A9B9E", "#3A3B3E"])
     norm = LogNorm(1.0, 5.0)
-    fig, ax = plt.subplots(figsize=(13.2, 3.3))
-    for r, row in enumerate(R):
-        for xi, v in zip(xs, row):
-            ax.add_patch(__import__("matplotlib").patches.Rectangle((xi - 0.47, r - 0.45), 0.94, 0.9,
-                         color=cmap(norm(min(v, 5.0))), lw=0))
-            ax.text(xi, r, f"{v:.2f}", ha="center", va="center", fontsize=21, fontweight="bold",
-                    color="white" if norm(min(v, 5.0)) > 0.45 else "black")
+    fig, ax = plt.subplots(figsize=(13.2, 3.9))
+    for r, (row, vals) in enumerate(zip(R, raw)):
+        for xi, v, val, f in zip(xs, row, vals, fmt):
+            if r:
+                ax.add_patch(__import__("matplotlib").patches.Rectangle((xi - 0.47, r - 0.45), 0.94, 0.9,
+                             color=cmap(norm(min(v, 5.0))), lw=0))
+            ax.text(xi, r, f.format(val), ha="center", va="center", fontsize=19, fontweight="bold" if r else "normal",
+                    color="white" if r and norm(min(v, 5.0)) > 0.45 else "black")
+    ax.axhline(0.5, color="black", lw=1.0, xmin=0.0, xmax=1.0)
     ax.set_xlim(-0.6, x - 0.4)
     ax.set_ylim(len(rows) - 0.5, -0.5)
-    ax.set_yticks(range(len(rows)), [r[0] for r in rows], fontsize=23)
+    ax.set_yticks(range(len(rows)), [r[0] for r in rows], fontsize=21)
+    ax.get_yticklabels()[0].set_fontsize(17)
     ax.set_xticks(xs, [TICK[m].replace("\n", " ").replace("E-dist.", "E-dist") for m in PANEL_COLS], fontsize=17)
     ax.xaxis.tick_top()
     ax.tick_params(length=0)
@@ -332,11 +442,12 @@ def fig_motivation(plt, doloris_scores: Path, out: Path) -> None:
         if g:
             ax.text(c, 1.17, g, transform=ax.get_xaxis_transform(), ha="center", va="bottom", fontsize=20,
                     fontweight="bold")
-    worse = (R > 1).sum(1).tolist()
+    worse = (R[1:] > 1).sum(1).tolist()
     print(f"00_motivation: worse than the mixture on {worse} of {len(PANEL_COLS)} metrics", flush=True)
     save(plt, fig, out, "00_motivation",
-         f"Motivation, held-out doses on sci-Plex 3. Each cell: a generator's error divided by that of the "
-         f"adjacent-dose mixture (measured cells of the two neighbouring doses pooled, no learning); above 1 = worse. "
+         f"Motivation, held-out doses on sci-Plex 3 (17 test conditions). Each cell: mean error in raw values, as in "
+         f"the report's held-out dose table; shading: a generator's error divided by that of the adjacent-dose mixture (measured "
+         f"cells of the two neighbouring doses pooled, no learning), darker = higher. "
          f"Worse on {worse} of {len(PANEL_COLS)} metrics.")
 
 
@@ -468,35 +579,36 @@ def paper_entries(table: str, keep: list[str], vehicle: pd.Series) -> list[dict]
     for name in keep:
         if name not in rows:
             continue
-        vals = np.array([float(t.split("±")[0]) for t in rows[name]]) / vehicle[DOL_COLS].to_numpy()
+        vals = np.array([float(t.split("±")[0]) for t in rows[name]] + [np.nan])  # raw, as published; no MMD²
         label, color, marker, face = PUB[name]
         out.append(entry(label, vals, color=color, marker=marker, face=face))
     return out
 
 
 def fig_sciplex(plt, std_root: Path, out: Path, split: str) -> None:
-    per = seed_mean(std_root / "scores" / f"{split}.jsonl", DOL_COLS)
+    cols = DOL_COLS + ["mmd2"]  # the report's ten metrics; published rows have no MMD² (left blank)
+    per = seed_mean(std_root / "scores" / f"{split}.jsonl", cols)
     vehicle = per.loc["vehicle"].mean()
-    ours, n = paired_entry(per, STD_OURS, "vehicle", DOL_COLS, "ours", big=True)
-    dol, _ = paired_entry(per, "doloris_bestval", "vehicle", DOL_COLS, "DOLORIS (retrained)",
+    ours, n = raw_entry(per, STD_OURS, "vehicle", cols, "ours", big=True)
+    dol, _ = raw_entry(per, "doloris_bestval", "vehicle", cols, "DOLORIS (retrained)",
                           color=METHOD["doloris"][1], marker="D", face="full")
     if split == "test":
         name, table, keep, width = "06_sciplex_unseen_combos", "table1", ["DOLORIS", "biolord", "chemCPA", "CPA", "GraphVCI"], 13.0
     else:
         name, table, keep, width = "07_sciplex_unseen_drugs", "table2", ["DOLORIS", "chemCPA", "GraphVCI"], 11.5
-    retrained = retrained_baselines(per, "vehicle", DOL_COLS)
+    retrained = retrained_baselines(per, "vehicle", cols, suffix="")
     if retrained:  # retrained baselines on the same conditions replace the extra published rows; published DOLORIS stays
         keep = ["DOLORIS"]
     pub = paper_entries(table, keep, vehicle)
     entries = [ours, dol, *retrained, *pub]
     for e in entries[1:]:
         print(f"  {e['label']}: " + " ".join(f"{v:.2f}" for v in e["values"]), flush=True)
-    fig, ax = metric_strip(plt, DOL_GROUPS, entries, "vehicle cells", width=width, height=5.6,
-                           ncol=4 if len(entries) > 5 else 3)
+    veh = ref_values(per, "vehicle", STD_OURS, cols)
+    fig, ax = metric_panels(plt, DOL_GROUPS + [("", ["mmd2"])], entries, "vehicle cells", veh, width=width, height=5.6, ncol=3)
     dol_pub = pub[0]["values"]
     wins = int((ours["values"] < dol_pub).sum())
     best_pub = np.minimum.reduce([e["values"] for e in pub])
-    print(f"{name}: Ours/vehicle {np.round(ours['values'], 2).tolist()}; lower than published DOLORIS on {wins}/9, "
+    print(f"{name}: Ours/vehicle {np.round(ours['values'] / veh, 2).tolist()}; lower than published DOLORIS on {wins}/9, "
           f"than every published row on {int((ours['values'] < best_pub).sum())}/9", flush=True)
     what = "unseen drug-cell-dose combinations" if split == "test" else "conditions of the 9 unseen drugs"
     caveat = ("Published rows are copied from DOLORIS (ICLR 2026) Table 1, scored on their own random 30% draw, "
@@ -507,57 +619,58 @@ def fig_sciplex(plt, std_root: Path, out: Path, split: str) -> None:
     arm = "with target annotation" if STD_OURS == "ours_v2_cal_cv" else "structure only"
     extra = (" " + " and ".join(e["label"].split(" (")[0] for e in retrained) + " are retrained here on the same "
              "conditions with their own recipes, without the centring calibration that Ours and DOLORIS use; "
-             f"Ours is lowest of all retrained models on {int((ours['values'] < np.minimum.reduce([e['values'] for e in [dol, *retrained]])).sum())}/9."
+             f"Ours is lowest of all retrained models on {int((ours['values'] < np.minimum.reduce([e['values'] for e in [dol, *retrained]])).sum())}/{len(cols)}."
              if retrained else "")
     save(plt, fig, out, name,
-         f"sci-Plex 3 standard benchmark, {n} {what}. Error divided by that of 100 vehicle cells (predicting no drug "
-         f"effect; below 1× = better than no effect). Ours ({arm}) and DOLORIS retrained here: 95% bootstrap CI over "
+         f"sci-Plex 3 standard benchmark, {n} {what}. Mean error over conditions in raw values, one axis per "
+         f"metric; dashed line: 100 vehicle cells (predicting no drug effect). Ours ({arm}) and DOLORIS retrained here: 95% bootstrap CI over "
          f"conditions. Ours is lower than published DOLORIS on {wins}/9 metrics.{extra} {caveat}")
 
 
-TAHOE_HEIGHT = {"test": float(os.environ.get("POSTER_TAHOE_H_DOSE", 4.2)),
+TAHOE_HEIGHT = {"test": float(os.environ.get("POSTER_TAHOE_H_DOSE", 5.0)),
                 "ood": float(os.environ.get("POSTER_TAHOE_H_DRUG", 5.3))}
 
 
 def fig_tahoe(plt, tahoe_root: Path, out: Path, split: str) -> None:
     cols = DOL_COLS + ["mmd2"]
     per = seed_mean(tahoe_root / "scores" / f"{split}.jsonl", cols)
-    ours, n = paired_entry(per, TAHOE_OURS, "vehicle", cols, "ours", big=True)
+    ours, n = raw_entry(per, TAHOE_OURS, "vehicle", cols, "ours", big=True)
     # Tahoe has no published rows, so legend labels stay bare (the poster footer says baselines are retrained here)
-    dol, _ = paired_entry(per, TAHOE_DOLORIS, "vehicle", cols, "DOLORIS", color=METHOD["doloris"][1],
+    dol, _ = raw_entry(per, TAHOE_DOLORIS, "vehicle", cols, "DOLORIS", color=METHOD["doloris"][1],
                           marker="D", face="full")
     groups = DOL_GROUPS + [("", ["mmd2"])]
     entries = [ours, dol, *retrained_baselines(per, "vehicle", cols, suffix="")]
     tm = None
     if TAHOE_TRAINMEAN in set(per.index.get_level_values(0)):  # reference, not a generator: grey, open marker
-        tm, _ = paired_entry(per, TAHOE_TRAINMEAN, "vehicle", cols, "trainMean", color=REFERENCE,
+        tm, _ = raw_entry(per, TAHOE_TRAINMEAN, "vehicle", cols, "trainMean", color=REFERENCE,
                              marker="s", face="none")
         entries.append(tm)
     # one legend row; unseen drugs is drawn taller so it fills its poster row (beside the 12-metric sci-Plex plot)
-    fig, ax = metric_strip(plt, groups, entries, "vehicle cells", width=12.0, height=TAHOE_HEIGHT[split],
-                           ncol=len(entries))
+    veh = ref_values(per, "vehicle", TAHOE_OURS, cols)
+    fig, ax = metric_panels(plt, groups, entries, "vehicle cells", veh, width=12.0, height=TAHOE_HEIGHT[split],
+                            ncol=3)
     name = "08_tahoe_heldout_dose" if split == "test" else "09_tahoe_unseen_drugs"
     order = [m for _, ms in groups for m in ms]
     lower = int((ours["hi"] < dol["lo"]).sum())
-    print(f"{name}: Ours/vehicle " + ", ".join(f"{m} {v:.2f}" for m, v in zip(order, ours["values"])) +
-          f"; DOLORIS/vehicle " + ", ".join(f"{v:.2f}" for v in dol["values"]), flush=True)
+    print(f"{name}: Ours/vehicle " + ", ".join(f"{m} {v:.2f}" for m, v in zip(order, ours["values"] / veh)) +
+          f"; DOLORIS/vehicle " + ", ".join(f"{v:.2f}" for v in dol["values"] / veh), flush=True)
     what = "held-out-dose conditions (0.5 µM of drugs seen at 0.05 and 5 µM)" if split == "test" else \
         "conditions of 38 unseen drugs"
-    above = [TICK[m] for m, v in zip(order, ours["values"]) if v >= 1]
+    above = [TICK[m] for m, v, r in zip(order, ours["values"], veh) if v >= r]
     tm_note = ""
     if tm is not None:
         src = "the same drug's mean at its training doses" if split == "test" else \
             "the cell line's mean over all training drugs"
         beats = [f"{(g + ' ') if g else ''}{TICK[m]}" for g, ms in groups for m in ms
                  if tm["values"][order.index(m)] < ours["values"][order.index(m)]]
-        print(f"  trainMean/vehicle " + ", ".join(f"{v:.2f}" for v in tm["values"]) +
+        print(f"  trainMean/vehicle " + ", ".join(f"{v:.2f}" for v in tm["values"] / veh) +
               f"; below Ours on {len(beats)}/{len(order)}: {beats}", flush=True)
         tm_note = (f" trainMean (grey, scPerturBench's reference) samples around {src} with control spread; "
                    + (f"it is below Ours on {len(beats)}/{len(order)} metrics ({', '.join(beats)})." if beats
                       else "Ours is below it on every metric."))
     save(plt, fig, out, name,
-         f"Tahoe-100M (5 cell lines), {n} {what}. Error divided by that of vehicle cells from the same plate (below "
-         f"1× = better than predicting no effect); 95% bootstrap CI over conditions; both models trained here with the "
+         f"Tahoe-100M (5 cell lines), {n} {what}. Mean error over conditions in raw values, one axis per metric; "
+         f"dashed line: vehicle cells from the same plate (predicting no effect); 95% bootstrap CI over conditions; both models trained here with the "
          f"same centring calibration. CIs of Ours and DOLORIS separate on {lower}/{len(order)} metrics."
          + (f" Ours is not below the vehicle on: {', '.join(above)}." if above else "") + tm_note)
 
