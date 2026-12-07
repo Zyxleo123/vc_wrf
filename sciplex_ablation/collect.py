@@ -14,6 +14,7 @@ every arm generated and calibrated with the protocol of the main runs:
   protocol     Ours with and without the generation protocol (centring + zero-rate transport); final checkpoint
 Held-out-dose panel (A549, 26 HDAC inhibitors; validation 9 / test 17 conditions) and the dose gain (9 validation drugs):
   components, weight, and embedding size k = 10, 20 (Ours), 40, 78
+Convergence of the grouped velocity matching loss with and without the embedding (sciplex_ablation.converge).
 
 usage: python -m sciplex_ablation.collect [--skip-dose]
 Writes <abl_root>/tables/*.csv, <abl_root>/fig/*.{pdf,png} and docs/ablation/tables.md.
@@ -39,7 +40,7 @@ STD_METRICS = [("rmse_all", "All RMSE"), ("edist_all", "All E-dist"), ("emd_all"
                ("rmse_de40", "DE40 RMSE"), ("edist_de40", "DE40 E-dist"), ("emd_de40", "DE40 EMD")]
 PANEL_METRICS = [("mmd2", "MMD²"), ("rmse_mean_deg50", "Top-50 DEG RMSE"), ("rmse_mean_all", "All-gene RMSE"),
                  ("rmse_mean_program", "Proliferation RMSE")]
-STD_SPLITS = [("ood", "Unseen drugs"), ("test", "Unseen drug-dose-cell combinations")]
+STD_SPLITS = [("ood", "Unseen drugs"), ("test", "Unseen drug-dose-cell combinations"), ("val", "Validation (held-out combinations, used for checkpoint selection)")]
 FULL = "abl_full_cal_cv"
 STD_TABLES = {
     "components": ("Component ablation", FULL, [
@@ -260,6 +261,101 @@ def fig_similarity(plt, out: Path) -> None:
     print(f"wrote {out / 'abl_similarity'}.{{pdf,png}}", flush=True)
 
 
+# ---- convergence of the grouped velocity matching loss ------------------------------------------------
+CONVERGE = [("emb_gvm", "With embedding, trained with grouped velocity matching (Ours)"),
+            ("noemb_gvm", "Without embedding, trained with grouped velocity matching"),
+            ("emb_monitor", "With embedding, loss recorded only (λ = 0)"),
+            ("noemb_monitor", "Without embedding, loss recorded only (λ = 0)")]
+CONVERGE_SETS = {
+    "converge": ("Standard sci-Plex 3 benchmark", "std", [("train", "Training conditions"), ("val", "Held-out combinations"), ("ood", "Unseen drugs")]),
+    "converge_panel": ("Held-out-dose panel (A549, 26 HDAC inhibitors)", "panel",
+                       [("train", "Training doses"), ("val", "Held-out doses, validation"), ("test", "Held-out doses, test")]),
+}
+
+
+def converge_rows(sub: str = "converge") -> pd.DataFrame:
+    frames = []
+    for name, _ in CONVERGE:
+        for path in sorted((ABL_ROOT / sub / name).glob("seed_*/eval_loss.csv")):
+            if not (path.parent / "done.json").exists():
+                print(f"  (unfinished: {path.parent})", flush=True)
+                continue
+            df = pd.read_csv(path)
+            df["arm"], df["seed"] = name, int(path.parent.name.split("_")[1])
+            frames.append(df)
+    return pd.concat(frames) if frames else pd.DataFrame()
+
+
+def converge_md(df: pd.DataFrame, sub: str = "converge") -> list[str]:
+    steps = [1000, 5000, 10000, 30000]
+    dataset, _, splits = CONVERGE_SETS[sub]
+    out = [f"## Convergence of the grouped velocity matching loss, with and without the condition response embedding: {dataset}", "",
+           "Same model and training as Ours, 3 seeds. The loss is evaluated with the current "
+           "weights on fixed sets of conditions (128 control and 128 measured cells per condition or replicate well, the same cells, couplings "
+           "and times for every arm). Values are the noise-corrected loss (the squared error of the mean velocity, with "
+           "the sampling variance of a 128-cell average removed), mean over seeds [lowest, highest seed]; in brackets after "
+           "the last step, the loss as trained (not corrected).", ""]
+    for split, title in splits:
+        part = df[df.split == split]
+        out += [f"### {title} ({int(part.n_conditions.iloc[0])} {'conditions' if sub == 'converge' else 'condition-replicate wells'})", "",
+                "| | " + " | ".join(f"step {s:,}" for s in steps) + " | lowest (at step) | flow matching loss, step 30,000 |",
+                "|---" + "|---:" * (len(steps) + 2) + "|"]
+        for arm, label in CONVERGE:
+            a = part[part.arm == arm]
+            if a.empty:
+                continue
+            by = a.groupby("step")
+            cells = []
+            for st in steps:
+                v = a[a.step == st].grouped_loss_corrected
+                cell = f"{v.mean():.4f} [{v.min():.4f}, {v.max():.4f}]"
+                if st == steps[-1]:
+                    cell += f" ({a[a.step == st].grouped_loss.mean():.4f})"
+                cells.append(cell)
+            mean_curve = by.grouped_loss_corrected.mean()
+            cells.append(f"{mean_curve.min():.4f} ({int(mean_curve.idxmin()):,})")
+            cells.append(f"{a[a.step == steps[-1]].flow_matching_loss.mean():.4f}")
+            out.append(f"| {label} | " + " | ".join(cells) + " |")
+        out.append("")
+    return out
+
+
+def fig_convergence(plt, df: pd.DataFrame, out: Path, sub: str = "converge") -> None:
+    """Loss as trained against the training step, on the three fixed evaluation sets; bands = range over seeds."""
+    from sciplex_poster.style import CELLFLOW, OURS
+    from matplotlib.lines import Line2D
+    look = {"emb_gvm": (OURS, "-"), "noemb_gvm": (CELLFLOW, "-"), "emb_monitor": (OURS, (0, (3, 2))), "noemb_monitor": (CELLFLOW, (0, (3, 2)))}
+    fig, axes = plt.subplots(1, 3, figsize=(6.5, 2.1), sharey=True)
+    _, tag, splits = CONVERGE_SETS[sub]
+    for ax, (split, title) in zip(axes, splits):
+        part = df[(df.split == split) & (df.step >= 100)]
+        for arm, _ in CONVERGE:
+            a = part[part.arm == arm]
+            if a.empty:
+                continue
+            g = a.groupby("step").grouped_loss
+            color, ls = look[arm]
+            ax.fill_between(g.min().index, g.min(), g.max(), color=color, alpha=0.15, linewidth=0)
+            ax.plot(g.mean().index, g.mean(), color=color, ls=ls)
+        last = part[part.step == part.step.max()]
+        floor = float((last.grouped_loss - last.grouped_loss_corrected).mean())
+        ax.axhline(floor, color="#8C8C8C", lw=0.8, ls=":")
+        ax.set_xscale("log"); ax.set_yscale("log")
+        ax.set_xlabel("Training step")
+        ax.set_title(title, loc="left", fontsize=plt.rcParams["axes.labelsize"])
+    axes[0].set_ylabel("Grouped velocity\nmatching loss")
+    handles = [Line2D([], [], color=OURS, label="With embedding"), Line2D([], [], color=CELLFLOW, label="Without embedding"),
+               Line2D([], [], color="black", label="Trained with the loss (λ = 10)"),
+               Line2D([], [], color="black", ls=(0, (3, 2)), label="Recorded only (λ = 0)"),
+               Line2D([], [], color="#8C8C8C", lw=0.8, ls=":", label="Sampling floor of a 128-cell mean")]
+    fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 0.98), ncol=3, frameon=False)
+    for ext in ("pdf", "png"):
+        fig.savefig(out / f"abl_convergence_{tag}.{ext}", dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    print(f"wrote {out / f'abl_convergence_{tag}'}.{{pdf,png}}", flush=True)
+
+
+
 # ---- main -------------------------------------------------------------------------------------------
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -346,11 +442,23 @@ def main(argv=None):
         out += [f"| {i} | {r[('cos', 'ood')]:.3f} | {r[('rmse', 'ood')]:.4f} | {r[('size', 'ood')]:.2f} | {r[('cos', 'test')]:.3f} |"
                 for i, r in files.iterrows()] + [""]
 
+    conv = {}
+    for sub, (_, tag, _) in CONVERGE_SETS.items():
+        df = converge_rows(sub)
+        if len(df):
+            conv[sub] = df
+            df.to_csv(tables / f"convergence_eval_{tag}.csv", index=False)
+            out += converge_md(df, sub)
+        else:
+            print(f"  (no finished convergence runs under {sub})", flush=True)
+
     (docs / "tables.md").write_text("\n".join(out) + "\n")
     print(f"wrote {docs / 'tables.md'}", flush=True)
     plt = setup()
     fig_sensitivity(plt, std, panel, figs)
     fig_similarity(plt, figs)
+    for sub, df in conv.items():
+        fig_convergence(plt, df, figs, sub)
 
 
 if __name__ == "__main__":

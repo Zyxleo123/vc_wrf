@@ -1,0 +1,12 @@
+\begin{tabular}{lccccc}
+\toprule
+ & \multicolumn{4}{c}{sci-Plex~3, unseen drugs} & Validation \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-6}
+ & MMD$^2$ & RMSE all & E-dist. all & RMSE DE20 & MMD$^2$ \\
+\midrule
+Ours (main run) & 0.0579 & 0.0509 & 0.537 & 0.154 & 0.0058 \\
+Ours, retrained with the ablation code & 0.0579 & 0.0509 & 0.537 & 0.154 & 0.0058 \\
+Selected checkpoint, without calibration & 0.0586 & 0.0550$^{*}$ & 0.604$^{*}$ & 0.159$^{*}$ & 0.0076$^{*}$ \\
+Final checkpoint, without calibration & 0.0591 & 0.0551$^{*}$ & 0.605$^{*}$ & 0.160$^{*}$ & 0.0077$^{*}$ \\
+\bottomrule
+\end{tabular}

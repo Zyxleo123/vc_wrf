@@ -11,3 +11,4 @@ REPO_DIR="${SLURM_SUBMIT_DIR:-/zfsauton2/home/yixiz/vc_wrf}"
 [[ -f "$REPO_DIR/slurm/ablation/preamble.sh" ]] || REPO_DIR=/zfsauton2/home/yixiz/vc_wrf
 source "$REPO_DIR/slurm/ablation/preamble.sh" "$@"
 python -m sciplex_ablation.collect --panel "$PANEL"
+python -m sciplex_ablation.latex --root "$ABL_ROOT" --out "$REPO/vc_11781/tab"

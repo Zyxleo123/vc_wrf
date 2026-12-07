@@ -43,3 +43,66 @@ Table~\ref{tab:ablation} removes each component from Ours on the HDAC panel. Rem
 The contribution of the calibration step on the 100-cell benchmarks can be read from the uncalibrated rows of Tables~\ref{tab:dose_tahoe}--\ref{tab:drug_tahoe}. It is largest on the all-gene RMSE and E-distance (for example, an all-gene E-distance of 0.413 against 0.158 on the held-out doses of Tahoe-100M), where the deviation of the 100 source cells from the vehicle mean is of the same order as the drug effect, and small on the DE genes.
 
 % --- Further analyses (added by the analysis experiments) go below this line. ---
+
+\subsection{Component ablation on test conditions}
+\label{sec:abl_test}
+
+\begin{table}[htb]
+    \centering
+    \resizebox{\linewidth}{!}{\input{tab/abl_components}}
+    \caption{Component ablation on test conditions (means over three seeds; lower is better). All rows share the remaining training settings of Ours. On the standard benchmark every row is calibrated as Ours. A star marks a value whose paired difference from Ours has a 95\% bootstrap interval over conditions that excludes zero.}
+    \label{tab:abl_test}
+\end{table}
+
+Table~\ref{tab:abl_test} repeats the ablation of Table~\ref{tab:ablation} on the 17 test doses of the HDAC panel and on the nine unseen drugs of the standard sci-Plex~3 benchmark. On the test doses, adding the embedding to the backbone lowers MMD$^2$ from 0.0169 to 0.0111 and the top-50 RMSE from 0.211 to 0.182, whereas adding grouped velocity matching alone leaves both near the level of the backbone (0.0163 and 0.213). On the unseen drugs the pattern is the same: the embedding lowers the all-gene RMSE from 0.0534 to 0.0511 and the RMSE on the top-20 DE genes from 0.164 to 0.154, and grouped velocity matching without the embedding leaves both at the level of the backbone. In both settings, Ours and the model with the embedding alone are not separated, except on the all-gene RMSE of the HDAC panel, where the model without grouped velocity matching has the lower error (0.0487 against 0.0504). The test conditions thus confirm the attribution of Table~\ref{tab:ablation}: the measurable benefit comes from the embedding, and grouped velocity matching has no separated effect on these metrics when the embedding is present.
+
+\subsection{Sensitivity to the weight $\lambda$, the group size $n$ and the embedding size $k$}
+\label{sec:abl_hparams}
+
+\begin{table}[htb]
+    \centering
+    \resizebox{\linewidth}{!}{\input{tab/abl_hparams}}
+    \caption{Sensitivity to the weight $\lambda$ of grouped velocity matching (Eq.~\ref{eq:gvm}), the number $n$ of cells per condition in each update, and the embedding size $k$, each varied with the others at the values of Ours ($\lambda = 10$, $n = 128$, $k = 20$; the rows of Ours are repeated in each block). Dose gain: median over the nine validation drugs. Unseen: the nine unseen drugs. Stars as in Table~\ref{tab:abl_test}; -- marks settings that were not run.}
+    \label{tab:abl_hparams}
+\end{table}
+
+\noindent\textbf{Weight $\lambda$.} On the HDAC panel, values from 0 to 100 give validation MMD$^2$ between 0.0069 and 0.0072 and test MMD$^2$ between 0.0111 and 0.0119, none separated from $\lambda = 10$, while the median dose gain is 0.81 for $\lambda \le 1$ and 0.85 for $\lambda \ge 10$ (Table~\ref{tab:abl_hparams}). On the standard benchmark, $\lambda = 1$ and $\lambda = 10$ are not separated, whereas $\lambda = 100$ raises every error, for example the unseen-drug MMD$^2$ from 0.0579 to 0.0641 and the validation MMD$^2$ from 0.0058 to 0.0085.
+
+\noindent\textbf{Group size $n$.} With eight conditions per update, $n$ also sets the number of cells per update (256, 1{,}024 and 4{,}096 for $n = 32$, 128 and 512), so this sweep changes the noise of the group mean together with the batch size. On the unseen drugs, $n = 32$ gives slightly lower errors than $n = 128$ (MMD$^2$ 0.0563 against 0.0579, RMSE on the top-20 DE genes 0.151 against 0.154, both intervals excluding zero), and $n = 512$ also gives slightly lower values. On the validation conditions the three values of MMD$^2$ lie between 0.0057 and 0.0059. The value $n = 128$ was carried over from the HDAC panel without tuning on this benchmark; since the unseen drugs are the test set, Ours retains it.
+
+\noindent\textbf{Embedding size $k$.} On the test doses of the HDAC panel, $k = 20$ has the lowest MMD$^2$ (0.0115 against 0.0149--0.0161), but none of these differences is separated from zero, and on the validation doses $k = 10$ has the lowest value (0.0063 against 0.0070 for $k = 20$). The median dose gain stays between 0.83 and 0.85 for $k \le 40$ and decreases to 0.79 at $k = 78$, the largest possible size, at which the embedding can reproduce every training mean exactly. The choice $k = 20$ therefore rests on the share of variance it retains (97\%, Section~\ref{sec:embedding}) and not on a measured optimum.
+
+\subsection{The embedding of unseen drugs}
+\label{sec:abl_unseen}
+
+\begin{table}[htb]
+    \centering
+    \resizebox{0.85\linewidth}{!}{\input{tab/abl_similarity}}
+    \caption{Choice of the descriptor $\phi$ and the temperature $\tau$ of Eq.~\ref{eq:unseen}, scored on the embedding alone (no flow) by the mean cosine between the predicted and the measured mean shift over all genes. Seen (LOO): training drugs, each predicted from the others, the only score available for the choice. Unseen: the 108 conditions of the nine unseen drugs. The uniform average of seen drugs ($\tau \to \infty$) reaches 0.450 on unseen drugs for every descriptor. Ridge regression: a linear regression from the same descriptor in place of the similarity weights.}
+    \label{tab:abl_similarity}
+\end{table}
+
+\noindent\textbf{Descriptor and temperature.} Table~\ref{tab:abl_similarity} scores the embedding of Eq.~\ref{eq:unseen} without the flow. The leave-one-drug-out cosine on the seen drugs lies between 0.18 and 0.20 for every descriptor; it selects the annotated pathway at $\tau = 0.25$, which also has the highest cosine on the unseen drugs (0.544, and 0.561 at the best temperature in hindsight). Among the structural descriptors, the Uni-Mol embedding reaches 0.537 and the other three 0.48--0.50. Every descriptor improves on the uniform average of seen drugs (0.450), and every selected temperature lies between 0.1 and 0.25, which concentrates the average on a few similar drugs. A ridge regression on the same descriptor matches the similarity weights for the annotations (0.538--0.549) and falls below them for the structural descriptors (0.46--0.47).
+
+\begin{table}[htb]
+    \centering
+    \resizebox{\linewidth}{!}{\input{tab/abl_embedding}}
+    \caption{How the embedding of an unseen drug is constructed, on the nine unseen drugs of the standard sci-Plex~3 benchmark. Embedding alone: mean over the 108 conditions of the cosine with the measured mean shift, of the all-gene RMSE of the predicted mean, and of the norm of the predicted shift relative to the measured one. Generated cells: calibrated cells of a flow trained with that embedding (three seeds); stars as in Table~\ref{tab:abl_test}. The oracle row feeds the trained model of Ours the measured shift of each held-out condition projected on the response directions $V$; it reads the held-out cells and serves as a reference only.}
+    \label{tab:abl_embedding}
+\end{table}
+
+\noindent\textbf{Construction of the embedding and generated cells.} Table~\ref{tab:abl_embedding} relates the accuracy of the embedding to that of the generated cells. An MLP regression from molecular structure in place of the similarity weights yields a lower cosine (0.413) but a larger predicted shift (0.41 of the measured norm against 0.19), and hence the lowest RMSE of the embedding alone (0.0505); the cells generated with it have higher errors than those of Ours (MMD$^2$ 0.0637 against 0.0579, RMSE on the top-20 DE genes 0.160 against 0.154), although these two intervals include zero. Restricting the similarity to structural descriptors places the generated cells between the two (MMD$^2$ 0.0596). When the trained model of Ours receives the measured shift projected on $V$ in place of its prediction, MMD$^2$ decreases to 0.0451 and the RMSE on the top-20 DE genes to 0.137, with intervals excluding zero, without any retraining. A large part of the remaining error on unseen drugs therefore lies in the prediction of the embedding and not in the flow, in line with the small size of the predicted shifts in Section~\ref{sec:meancase}.
+
+\subsection{Convergence of grouped velocity matching with and without the embedding}
+\label{sec:abl_converge}
+
+\begin{table}[htb]
+    \centering
+    \resizebox{\linewidth}{!}{\input{tab/abl_convergence}}
+    \caption{Grouped velocity matching term $\|\bar r_c\|^2$ during training, averaged over conditions and three seeds, with the sampling variance of a 128-cell mean subtracted. Each run is evaluated with its current weights on fixed sets of conditions (128 control and 128 treated cells per condition, identical couplings and time draws for every run): 128 training conditions and the 108 unseen-drug conditions of the standard benchmark; on the HDAC panel, the 78 training doses and the 17 held-out test doses (per replicate well). $\lambda = 0$: the term is recorded but not trained.}
+    \label{tab:abl_converge}
+\end{table}
+
+To examine whether the embedding changes how the grouped term converges, each setting is retrained with and without the embedding, at $\lambda = 10$ and at $\lambda = 0$, and the term is evaluated at fixed steps (Table~\ref{tab:abl_converge}). On the training doses of the HDAC panel the embedding lowers the term at both steps (at step 30{,}000, 0.0069 against 0.0074 with $\lambda = 10$ and 0.0068 against 0.0079 with $\lambda = 0$). On the training conditions of the standard benchmark, the runs with and without the embedding agree within 0.0001 at step 30{,}000 and differ by at most 0.0004 at step 5{,}000; there the embedding of a training condition is its own leave-one-drug-out prediction, whose cosine with the measured shift is about 0.2 (Table~\ref{tab:abl_similarity}). On held-out conditions the embedding has no consistent effect on the term: at step 30{,}000 it is 0.0294 with and 0.0268 without the embedding on the unseen drugs, and 0.0263 and 0.0232 on the held-out test doses. Training with the term speeds its early decrease on the unseen drugs (0.0257 against 0.0343 at step 5{,}000), but at step 30{,}000 the runs with $\lambda = 0$ reach equal or lower values on held-out conditions in both settings. The term on held-out conditions therefore does not follow the generation metrics, on which the embedding gives the largest improvement (Table~\ref{tab:abl_test}); it averages the error of the velocity field over $t$ and does not evaluate the generated population.
+
+Further checks on reproducibility, checkpoint selection and calibration are reported in Appendix~\ref{sec:abl_checks}.

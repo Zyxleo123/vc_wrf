@@ -1,6 +1,20 @@
+\subsection{Unseen drug--dose--cell-line combinations}
+
 \begin{table}[htb]
     \centering
     \resizebox{\linewidth}{!}{\input{tab/tab_combo_sciplex}}
     \caption{Unseen drug--dose--cell-line combinations on the standard sci-Plex~3 benchmark (650 conditions; a random 30\% of conditions withheld): mean error in raw values, lower is better. The published DOLORIS row is copied from its paper and stems from its own, unreleased draw of held-out conditions, so it does not cover the same conditions. Bold marks the lowest error among the models trained here. For comparison, a replicate well of the same condition attains an MMD$^2$ of 0.0058.}
     \label{tab:combo_sciplex}
 \end{table}
+
+\subsection{Reproducibility, checkpoint selection and calibration}
+\label{sec:abl_checks}
+
+\begin{table}[htb]
+    \centering
+    \resizebox{0.85\linewidth}{!}{\input{tab/abl_checks}}
+    \caption{Checks on the standard sci-Plex~3 benchmark (unseen drugs, and the 142 validation conditions used for checkpoint selection). Stars as in Table~\ref{tab:abl_test}.}
+    \label{tab:abl_checks}
+\end{table}
+
+Retraining Ours with the code used for the ablations reproduces the main run to the fourth decimal on every metric (Table~\ref{tab:abl_checks}), so the comparisons of Section~\ref{sec:analysis} are not affected by changes to the code. Keeping the final checkpoint instead of the one with the lowest validation MMD$^2$ changes the uncalibrated errors by at most 0.0005 in MMD$^2$ and 0.001 in the RMSE on the top-20 DE genes, so the selection of checkpoints on validation conditions has little influence on the results. Calibration lowers the all-gene RMSE from 0.0550 to 0.0509, the all-gene E-distance from 0.604 to 0.537 and the validation MMD$^2$ from 0.0076 to 0.0058, and changes the unseen-drug MMD$^2$ by less than its interval (0.0586 against 0.0579).

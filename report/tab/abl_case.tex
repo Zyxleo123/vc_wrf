@@ -1,0 +1,13 @@
+\begin{tabular}{llcccc}
+\toprule
+Setting & Estimate of the mean shift & RMSE all & Lower RMSE & Median $r$ & Median size ratio \\
+\midrule
+Held-out doses (17) & Embedding, $V^\top z_c$ & 0.0447 & 16/17 & 0.62 & 0.97 \\
+ & Log-dose interpolation of neighbouring doses & 0.0553 & -- & 0.57 & 1.06 \\
+ & No shift & 0.0817 & -- & -- & 0 \\
+\midrule
+Unseen drugs (108) & Embedding, $V^\top z_c$ & 0.0538 & 84/108 & 0.55 & 0.18 \\
+ & Average of seen drugs, same cell line and dose & 0.0575 & -- & 0.43 & 0.15 \\
+ & No shift & 0.0603 & -- & -- & 0 \\
+\bottomrule
+\end{tabular}

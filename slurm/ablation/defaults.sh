@@ -29,6 +29,10 @@ export INTERP_SRC="${INTERP_SRC:-$REPO/results/interp}"
 export PANEL="${PANEL:-/zfsauton/scratch/yixiz/sciplex3/processed/a549_hdaci_v1.h5ad}"
 export DOSE_ARMS="${DOSE_ARMS:-z70_lr3e4_t z70_lr3e4_mv10 z70_lr3e4_mv1_t z70_lr3e4_mv100_t z70_lr3e4_mv10_t10 z70_lr3e4_mv10_t40 z70_lr3e4_mv10_t78}"
 export DOSE_EXISTING="${DOSE_EXISTING:-z70_lr3e4_mv10_t z70_k8_res_lr3e4 base gauss_v1}"   # sweeps already made by slurm/interp
+# Convergence of the grouped velocity matching loss: "name:config-stem[:monitor]" (monitor = term recorded at weight 0).
+export CONVERGE_ARMS="${CONVERGE_ARMS:-emb_gvm:full noemb_gvm:gvm emb_monitor:emb:monitor noemb_monitor:base:monitor}"
+# The same on the held-out-dose panel: "name:variant[:monitor]" (configs/interp/cellflow_<variant>.json).
+export CONVERGE_PANEL_ARMS="${CONVERGE_PANEL_ARMS:-emb_gvm:z70_lr3e4_mv10_t noemb_gvm:z70_lr3e4_mv10 emb_monitor:z70_lr3e4_t:monitor noemb_monitor:z70_k8_res_lr3e4:monitor}"
 export SEEDS="${SEEDS:-0 1 2}"
 export SPLITS="${SPLITS:-test ood val}"
 export CAL_GAMMA="${CAL_GAMMA:-0.75}"                         # zero-rate blend of the main runs (chosen there on val)
