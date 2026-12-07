@@ -1,12 +1,12 @@
-\begin{tabular}{lccccccc}
+\begin{tabular}{lcccccccccc}
 \toprule
- & \multicolumn{3}{c}{HDAC panel, test doses (17)} & \multicolumn{3}{c}{sci-Plex~3, unseen drugs (108)} & sci-Plex~3, validation (142) \\
-\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-8}
- & MMD$^2$ & RMSE top-50 & RMSE all & MMD$^2$ & RMSE all & RMSE DE20 & MMD$^2$ \\
+ & \multicolumn{3}{c}{HDAC panel, test doses (17)} & \multicolumn{3}{c}{sci-Plex~3, unseen drugs (108)} & \multicolumn{3}{c}{sci-Plex~3, unseen combinations (650)} & sci-Plex~3, val. (142) \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(lr){11-11}
+ & MMD$^2$ & RMSE top-50 & RMSE all & MMD$^2$ & RMSE all & RMSE DE20 & MMD$^2$ & RMSE all & RMSE DE20 & MMD$^2$ \\
 \midrule
-Flow matching backbone & 0.0169$^{*}$ & 0.211 & 0.0543 & 0.0629 & 0.0534$^{*}$ & 0.164$^{*}$ & 0.0071 \\
-+ condition response embedding & 0.0111 & 0.182 & 0.0487$^{*}$ & 0.0564 & 0.0511 & 0.154 & 0.0059 \\
-+ grouped velocity matching & 0.0163 & 0.213 & 0.0554$^{*}$ & 0.0634 & 0.0536$^{*}$ & 0.163$^{*}$ & 0.0067 \\
-Ours (both) & 0.0115 & 0.184 & 0.0504 & 0.0579 & 0.0509 & 0.154 & 0.0058 \\
+Flow matching backbone & 0.0169$^{*}$ & 0.211 & 0.0543 & 0.0629 & 0.0534$^{*}$ & 0.164$^{*}$ & 0.0065$^{*}$ & 0.0238$^{*}$ & 0.0512$^{*}$ & 0.0071 \\
++ condition response embedding & 0.0111 & 0.182 & 0.0487$^{*}$ & 0.0564 & 0.0511 & 0.154 & 0.0050$^{*}$ & 0.0229$^{*}$ & 0.0490$^{*}$ & 0.0059 \\
++ grouped velocity matching & 0.0163 & 0.213 & 0.0554$^{*}$ & 0.0634 & 0.0536$^{*}$ & 0.163$^{*}$ & 0.0054$^{*}$ & 0.0227$^{*}$ & 0.0475$^{*}$ & 0.0067 \\
+Ours (both) & 0.0115 & 0.184 & 0.0504 & 0.0579 & 0.0509 & 0.154 & 0.0040 & 0.0221 & 0.0456 & 0.0058 \\
 \bottomrule
 \end{tabular}

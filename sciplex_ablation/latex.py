@@ -84,15 +84,20 @@ COMP_ROWS = [("Flow matching backbone", "Flow matching backbone"),
 
 def components(T: Path, out: Path) -> None:
     pt, ood, val = Csv(T / "panel_test_components.csv"), Csv(T / "std_ood_components.csv"), Csv(T / "std_val_components.csv")
-    lines = ["\\begin{tabular}{lccccccc}", "\\toprule",
+    combo = Csv(T / "std_test_components.csv")  # unseen drug-dose-cell-line combinations (the benchmark's test split)
+    lines = ["\\begin{tabular}{lcccccccccc}", "\\toprule",
              f" & \\multicolumn{{3}}{{c}}{{HDAC panel, test doses ({pt.n() or 17})}} & "
-             f"\\multicolumn{{3}}{{c}}{{sci-Plex~3, unseen drugs ({ood.n() or 108})}} & sci-Plex~3, validation ({val.n() or 142}) \\\\",
-             "\\cmidrule(lr){2-4}\\cmidrule(lr){5-7}\\cmidrule(lr){8-8}",
-             " & MMD$^2$ & RMSE top-50 & RMSE all & MMD$^2$ & RMSE all & RMSE DE20 & MMD$^2$ \\\\", "\\midrule"]
+             f"\\multicolumn{{3}}{{c}}{{sci-Plex~3, unseen drugs ({ood.n() or 108})}} & "
+             f"\\multicolumn{{3}}{{c}}{{sci-Plex~3, unseen combinations ({combo.n() or 650})}} & "
+             f"sci-Plex~3, val. ({val.n() or 142}) \\\\",
+             "\\cmidrule(lr){2-4}\\cmidrule(lr){5-7}\\cmidrule(lr){8-10}\\cmidrule(lr){11-11}",
+             " & MMD$^2$ & RMSE top-50 & RMSE all & MMD$^2$ & RMSE all & RMSE DE20 & MMD$^2$ & RMSE all & RMSE DE20 & MMD$^2$ \\\\",
+             "\\midrule"]
     for label, key in COMP_ROWS:
         ours = key.endswith("(Ours)")
         cells = [pt.cell(key, "mmd2", ours), pt.cell(key, "rmse_mean_deg50", ours), pt.cell(key, "rmse_mean_all", ours),
                  ood.cell(key, "mmd2", ours), ood.cell(key, "rmse_all", ours), ood.cell(key, "rmse_de20", ours),
+                 combo.cell(key, "mmd2", ours), combo.cell(key, "rmse_all", ours), combo.cell(key, "rmse_de20", ours),
                  val.cell(key, "mmd2", ours)]
         lines.append(f"{label} & " + " & ".join(bold_row(cells) if ours else cells) + " \\\\")
     lines += ["\\bottomrule", "\\end{tabular}"]
