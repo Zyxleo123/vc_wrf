@@ -6,7 +6,7 @@ Averages over conditions do not reveal whether the shape of a generated populati
 \begin{figure}[!htbp]
     \centering
     \includegraphics[width=\linewidth]{fig/fig4_cases.pdf}
-    \caption{Generated and measured populations in two best-case conditions (selection rule in the text). Density of cells along one axis, with the vehicle mean at 0; the legend gives the Wasserstein-1 distance $W_1$ of each generated population to the measured cells along that axis, three seeds pooled. \textbf{(a)} Held-out dose: CUDC-907 at 100\,nM on the sci-Plex~3 HDAC panel, along the first principal component of all cells. \textbf{(b)} Unseen drug: Tanespimycin at 10\,$\mu$M in K562 on the standard sci-Plex~3 benchmark, along the first principal component of the training drugs' mean shifts.}
+    \caption{Generated and measured populations in two best-case conditions (selection rule in the text): density of cells along one axis, vehicle mean at 0, three seeds pooled; the legend gives the Wasserstein-1 distance $W_1$ to the measured cells. \textbf{(a)} CUDC-907 at 100\,nM (HDAC panel), along the first principal component of all cells. \textbf{(b)} Tanespimycin at 10\,$\mu$M in K562 (standard benchmark), along the first principal component of the training drugs' mean shifts.}
     \label{fig:cases}
 \end{figure}
 
@@ -34,7 +34,7 @@ Averages over conditions do not reveal whether the shape of a generated populati
     Removing the embedding & $+0.0037$ [0.0003, 0.0079] & $+0.025$ [0.0005, 0.052] & $+0.0047$ [0.0007, 0.0095] & $+0.003$ [0.0002, 0.0065] \\
     \bottomrule
     \end{tabular}}
-    \caption{Ablation on the nine validation conditions of the sci-Plex~3 HDAC panel (means over three seeds). The first four rows share all other training settings. The last two rows give the error of the ablated model minus that of Ours, with its 95\% bootstrap interval over conditions.}
+    \caption{Ablation on the nine validation conditions of the sci-Plex~3 HDAC panel (means over three seeds). The first four rows share all other training settings; the last two give the error difference from Ours with its 95\% bootstrap interval.}
     \label{tab:ablation}
 \end{table}
 
@@ -50,7 +50,7 @@ The uncalibrated rows of Tables~\ref{tab:dose_tahoe}--\ref{tab:drug_tahoe} show 
 \begin{table}[htb]
     \centering
     \resizebox{\linewidth}{!}{\input{tab/abl_components}}
-    \caption{Component ablation on test conditions (means over three seeds; lower is better). All rows share the remaining training settings of Ours. On the standard benchmark every row is calibrated as Ours. A star marks a value whose paired difference from Ours has a 95\% bootstrap interval over conditions that excludes zero.}
+    \caption{Component ablation on test conditions (means over three seeds; lower is better). All rows share the remaining training settings of Ours and, on the standard benchmark, its calibration. A star marks a paired difference from Ours whose 95\% bootstrap interval excludes zero.}
     \label{tab:abl_test}
 \end{table}
 
@@ -62,7 +62,7 @@ Table~\ref{tab:abl_test} repeats the ablation on the 17 test doses of the HDAC p
 \begin{table}[htb]
     \centering
     \resizebox{\linewidth}{!}{\input{tab/abl_hparams}}
-    \caption{Sensitivity to the weight $\lambda$ of grouped velocity matching (Eq.~\ref{eq:gvm}), the number $n$ of cells per condition in each update, and the embedding size $k$, each varied with the others at the values of Ours ($\lambda = 10$, $n = 128$, $k = 20$; the rows of Ours are repeated in each block). Dose gain: median over the nine validation drugs. Unseen: the nine unseen drugs. Stars as in Table~\ref{tab:abl_test}; -- marks settings that were not run.}
+    \caption{Sensitivity to $\lambda$ (Eq.~\ref{eq:gvm}), the cells per condition $n$ and the embedding size $k$, each varied with the others at the values of Ours ($\lambda = 10$, $n = 128$, $k = 20$; repeated in each block). Dose gain: median over the nine validation drugs. Stars as in Table~\ref{tab:abl_test}; --: not run.}
     \label{tab:abl_hparams}
 \end{table}
 
@@ -78,7 +78,7 @@ Table~\ref{tab:abl_test} repeats the ablation on the 17 test doses of the HDAC p
 \begin{table}[htb]
     \centering
     \resizebox{0.85\linewidth}{!}{\input{tab/abl_similarity}}
-    \caption{Descriptor $\phi$ and temperature $\tau$ of the similarity-weighted average (Eq.~\ref{eq:unseen}) taken alone, i.e.\ $\beta = 1$ in Eq.~\ref{eq:combine} with one $\tau$ for all cell lines and doses, scored on the embedding alone (no flow) by the mean cosine between the predicted and the measured mean shift over all genes. Seen (LOO): training drugs, each predicted from the others, the only score available for a choice. Unseen: the 108 conditions of the nine unseen drugs. The uniform average of seen drugs ($\tau \to \infty$) reaches 0.450 on unseen drugs for every descriptor. Ridge regression: the ridge regression on the same descriptor taken alone ($\beta = 0$).}
+    \caption{Similarity-weighted average alone ($\beta = 1$, one $\tau$ for all cell lines and doses), scored without the flow by the mean cosine between predicted and measured mean shift. Seen (LOO): each training drug predicted from the others, the only score available for selection. Ridge regression: the same descriptor with $\beta = 0$.}
     \label{tab:abl_similarity}
 \end{table}
 
@@ -87,7 +87,7 @@ Table~\ref{tab:abl_test} repeats the ablation on the 17 test doses of the HDAC p
 \begin{table}[htb]
     \centering
     \resizebox{\linewidth}{!}{\input{tab/abl_embedding}}
-    \caption{How the embedding of an unseen drug is constructed, on the nine unseen drugs of the standard sci-Plex~3 benchmark. Embedding alone: mean over the 108 conditions of the cosine with the measured mean shift, of the all-gene RMSE of the predicted mean, and of the norm of the predicted shift relative to the measured one. Generated cells: calibrated cells of a flow trained with that embedding (three seeds); stars as in Table~\ref{tab:abl_test}. The oracle row feeds the trained model of Ours the measured shift of each held-out condition projected on the response directions $V$; it reads the held-out cells and serves as a reference only.}
+    \caption{Construction of the unseen-drug embedding on the standard sci-Plex~3 benchmark (108 conditions). Embedding alone: no flow; size ratio as in Table~\ref{tab:meancase}. Generated cells: a flow trained with that embedding, calibrated (three seeds); stars as in Table~\ref{tab:abl_test}. The oracle row gives the trained model of Ours the measured held-out shift and serves as a reference only.}
     \label{tab:abl_embedding}
 \end{table}
 
@@ -99,7 +99,7 @@ Table~\ref{tab:abl_test} repeats the ablation on the 17 test doses of the HDAC p
 \begin{table}[htb]
     \centering
     \resizebox{\linewidth}{!}{\input{tab/abl_convergence}}
-    \caption{Grouped velocity matching term $\|\bar r_c\|^2$ during training, averaged over conditions and three seeds, with the sampling variance of a 128-cell mean subtracted. Each run is evaluated with its current weights on fixed sets of conditions (128 control and 128 treated cells per condition, identical couplings and time draws for every run): 128 training conditions and the 108 unseen-drug conditions of the standard benchmark; on the HDAC panel, the 78 training doses and the 17 held-out test doses (per replicate well). $\lambda = 0$: the term is recorded but not trained.}
+    \caption{Grouped velocity matching term $\|\bar r_c\|^2$ during training (mean over conditions and three seeds, sampling variance of a 128-cell mean subtracted), evaluated on fixed conditions with 128 control and 128 treated cells and the same couplings and time draws for every run. $\lambda = 0$: recorded but not trained.}
     \label{tab:abl_converge}
 \end{table}
 

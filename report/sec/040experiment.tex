@@ -29,7 +29,7 @@
 \begin{figure}[!htbp]
     \centering
     \includegraphics[width=\linewidth]{fig/fig3_dose.pdf}
-    \caption{Dose response on the nine validation drugs of the sci-Plex~3 HDAC panel. \textbf{(a)} Dose gain per drug; each mark is one drug and the bar and number give the median. The top row compares one measured replicate well with the other. \textbf{(b)} Givinostat, the drug at the median of the baselines' gain, so that the result of Ours played no part in its selection: mean response on its 50 most-changed genes at seven doses (line: mean of three seeds; band: range over seeds). The open circle marks the held-out dose.}
+    \caption{Dose response on the nine validation drugs of the sci-Plex~3 HDAC panel. \textbf{(a)} Dose gain per drug (marks) and its median (bar and number); the top row compares the two measured replicate wells. \textbf{(b)} Givinostat, the drug at the median gain of the baselines: mean response on its 50 most-changed genes (line: mean of three seeds; band: range). The open circle marks the held-out dose.}
     \label{fig:dose}
 \end{figure}
 
@@ -38,7 +38,7 @@
 \begin{table}[htb]
     \centering
     \resizebox{\linewidth}{!}{\input{tab/tab_dose_sciplex}}
-    \caption{Held-out doses on the sci-Plex~3 HDAC panel (17 test conditions): mean error over conditions in raw values, lower is better. The adjacent-dose mixture consists of measured cells and is learning-free; bold marks the lowest error among the trained generators.}
+    \caption{Held-out doses on the sci-Plex~3 HDAC panel (17 test conditions): mean error over conditions in raw values, lower is better. The adjacent-dose mixture is learning-free; bold marks the lowest error among the trained generators.}
     \label{tab:dose_sciplex}
 \end{table}
 
@@ -47,7 +47,7 @@
 \begin{table}[htb]
     \centering
     \resizebox{\linewidth}{!}{\input{tab/tab_dose_tahoe}}
-    \caption{Held-out doses on Tahoe-100M (509 conditions at 0.5\,$\mu$M of drugs seen at 0.05 and 5\,$\mu$M, five cell lines): mean error in raw values, lower is better. Vehicle cells and trainMean are learning-free methods that involve no training; bold marks the lowest error among the trained generators.}
+    \caption{Held-out doses on Tahoe-100M (509 conditions at 0.5\,$\mu$M of drugs seen at 0.05 and 5\,$\mu$M, five cell lines): mean error in raw values, lower is better. Vehicle cells and trainMean are learning-free; bold marks the lowest error among the trained generators.}
     \label{tab:dose_tahoe}
 \end{table}
 
@@ -59,7 +59,7 @@
 \begin{table}[htb]
     \centering
     \resizebox{\linewidth}{!}{\input{tab/tab_drug_sciplex}}
-    \caption{Unseen drugs on the standard sci-Plex~3 benchmark (nine held-out drugs, 108 conditions): mean error in raw values, lower is better. The published DOLORIS row is copied from its paper, which reports the same held-out drugs with its own draws of control cells and no MMD$^2$. Bold marks the lowest error among the models trained here.}
+    \caption{Unseen drugs on the standard sci-Plex~3 benchmark (nine held-out drugs, 108 conditions): mean error in raw values, lower is better. The published DOLORIS row is copied from its paper (same held-out drugs, own draws of control cells, no MMD$^2$). Bold marks the lowest error among the models trained here.}
     \label{tab:drug_sciplex}
 \end{table}
 
@@ -82,14 +82,14 @@ Because each coordinate of the embedding multiplies a fixed gene direction, the 
 \begin{figure}[!htbp]
     \centering
     \includegraphics[width=0.6\linewidth]{fig/case_unseen_shifts.pdf}
-    \caption{Case study at two unseen-drug conditions of the standard sci-Plex~3 benchmark, selected by the norm of the measured shift (median and upper quartile over the 108 conditions of the nine unseen drugs): distribution over genes of the mean shift from vehicle, as measured, as reconstructed from the embedding of Eq.~\ref{eq:unseen} ($V^\top z_c$), and as the average of the measured shifts of all training drugs in the same cell line at the same dose.}
+    \caption{Distribution over genes of the mean shift from vehicle at two unseen-drug conditions of the standard sci-Plex~3 benchmark: measured, reconstructed from the embedding ($V^\top z_c$), and averaged over all training drugs in the same cell line at the same dose.}
     \label{fig:meancase}
 \end{figure}
 
 \begin{table}[htb]
     \centering
     \resizebox{\linewidth}{!}{\input{tab/abl_case}}
-    \caption{Mean shifts reconstructed from the embedding ($\hat\mu_c - \mu_0 = V^\top z_c$, no flow) against the measured shift. RMSE all: mean over conditions of the all-gene RMSE. Lower RMSE: conditions in which the embedding has a lower RMSE than the reference in the next row. Median $r$: median over conditions of the gene-wise Pearson correlation. Size ratio: norm of the estimated shift relative to the measured one.}
+    \caption{Mean shifts estimated without the flow against the measured shift. Lower RMSE: conditions in which the embedding has a lower all-gene RMSE than the reference in the next row. Median $r$: gene-wise Pearson correlation. Size ratio: norm of the estimated shift over that of the measured one.}
     \label{tab:meancase}
 \end{table}
 
