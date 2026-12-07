@@ -48,9 +48,10 @@ def boot_mean(v: np.ndarray, seed: int = 0) -> tuple[float, float, float]:
 
 # ---- figure 1: pilot result and method ---------------------------------------------------------------
 PILOT = [("mmd2", "MMD$^2$"), ("rmse_all", "RMSE\nall genes"), ("rmse_de20", "RMSE\ntop-20 DE")]
-PILOT_ROWS = [("adjacent", "Adjacent-dose\nmixture", REFERENCE, "v"), ("cellflow", "CellFlow", METHOD["cellflow"][1], "s"),
+PILOT_ROWS = [("adjacent", "Adjacent-dose\nmixture\n(learning-free\ntrivial baseline)", REFERENCE, "v"), ("cellflow", "CellFlow", METHOD["cellflow"][1], "s"),
               ("chemcpa", "chemCPA", METHOD["chemcpa"][1], "^"), ("doloris_v1_bestval", "DOLORIS", METHOD["doloris"][1], "D")]
-TEASER_H = 3.0   # in
+TEASER_H = 3.45  # in
+HEAD_Y = TEASER_H - 0.07   # top of the column headings
 
 
 def frac(x_in: float, y_in: float) -> tuple[float, float]:
@@ -67,7 +68,7 @@ def draw_pilot(fig, scores: Path) -> None:
     """Three raw metrics side by side; rows are methods, mark = mean over the 17 test conditions, bar = 95% CI."""
     df = pd.read_json(scores, lines=True)
     per = df.groupby(["method", "condition"])[[m for m, _ in PILOT]].mean()
-    left, aw, gap, bottom, top = 0.80, 0.50, 0.10, 0.62, 2.30
+    left, aw, gap, bottom, top = 0.86, 0.48, 0.09, 0.80, 2.80
     for j, (metric, title) in enumerate(PILOT):
         x, y = frac(left + j * (aw + gap), bottom)
         ax = fig.add_axes([x, y, aw / TEXT_W, (top - bottom) / TEASER_H])
@@ -77,11 +78,13 @@ def draw_pilot(fig, scores: Path) -> None:
             yy = len(PILOT_ROWS) - 1 - i
             if key == "adjacent":
                 ax.axvline(mean, color=REFERENCE, lw=0.7, ls=(0, (3, 2)), zorder=1)
+                base = mean
             ax.plot([lo, up], [yy, yy], color=color, lw=1.3, solid_capstyle="butt", zorder=2)
             ax.scatter([mean], [yy], s=26, marker=marker, color=color, edgecolors="white", linewidths=0.5, zorder=3)
             hi = max(hi, up)
         ax.set_ylim(-0.6, len(PILOT_ROWS) - 0.4)
         ax.set_xlim(0, hi * 1.08)
+        ax.axvspan(base, hi * 1.08, color="#F2F2F2", lw=0, zorder=0)   # higher error than the trivial baseline
         t = nice_tick(hi * 1.08)
         ax.set_xticks([0, t], ["0", f"{t:g}"], fontsize=SMALL - 0.5)
         ax.set_xticks([t / 2], minor=True)
@@ -92,8 +95,10 @@ def draw_pilot(fig, scores: Path) -> None:
             ax.set_yticks([])
         ax.tick_params(axis="y", length=0)
         ax.spines["left"].set_visible(False)
-    fig.text(*frac(left + 1.5 * aw + gap, 0.27), "Error on held-out doses\n(lower is better)", ha="center", va="center",
-             fontsize=SMALL, linespacing=1.1)
+    xm = left + 1.5 * aw + gap
+    fig.text(*frac(xm, 0.47), "Error on held-out doses (lower is better)", ha="center", va="center", fontsize=SMALL)
+    fig.text(*frac(xm, 0.20), "Every generator has a higher error than\nthe trivial baseline on all three metrics",
+             ha="center", va="center", fontsize=SMALL, color=OURS, linespacing=1.1)
 
 
 def pieces(fig, x_in: float, y_in: float, parts: list[tuple[str, str]], size: float, gap_in: float = 0.025) -> None:
@@ -105,9 +110,12 @@ def pieces(fig, x_in: float, y_in: float, parts: list[tuple[str, str]], size: fl
         widths.append(t.get_window_extent(r).width / fig.dpi)
         t.remove()
     x = x_in - (sum(widths) + gap_in * (len(parts) - 1)) / 2
+    spans = []
     for (s, col), wd in zip(parts, widths):
         fig.text(*frac(x, y_in), s, ha="left", va="baseline", fontsize=size, color=col)
+        spans.append((x, wd))
         x += wd + gap_in
+    return spans
 
 
 def draw_method(plt, fig, data: Path) -> None:
@@ -124,10 +132,10 @@ def draw_method(plt, fig, data: Path) -> None:
         kw.setdefault("fontsize", SMALL); kw.setdefault("ha", "center"); kw.setdefault("va", "center")
         return fig.text(*frac(x, y), s, **kw)
 
-    def arrow(xa, ya, xb, yb, color=INK, lw=0.9, scale=7, rad=0.0):
+    def arrow(xa, ya, xb, yb, color=INK, lw=0.9, scale=7, rad=0.0, conn=None):
         fig.add_artist(FancyArrowPatch(frac(xa, ya), frac(xb, yb), transform=fig.transFigure, arrowstyle="-|>",
                                        mutation_scale=scale, lw=lw, color=color, shrinkA=0, shrinkB=0,
-                                       connectionstyle=f"arc3,rad={rad}"))
+                                       connectionstyle=conn or f"arc3,rad={rad}"))
 
     def axes(x0, y0, x1, y1):
         fx, fy = frac(x0, y0)
@@ -138,32 +146,72 @@ def draw_method(plt, fig, data: Path) -> None:
         return ax
 
     for c, head in ((c1, "Condition response\nembedding"), (c2, "Conditional\nflow"), (c3, "Grouped velocity\nmatching")):
-        text(mid(c), 2.93, head, va="top", fontsize=BASE, fontweight="bold", linespacing=1.05)
+        text(mid(c), HEAD_Y, head, va="top", fontsize=BASE, fontweight="bold", linespacing=1.05)
 
     # 1: condition response embedding ------------------------------------------------------------
     cx = mid(c1)
-    text(cx, 2.43, "condition $c$ = (drug $d$, dose $s$)")
-    arrow(cx, 2.34, cx, 2.21)
-    text(c1[0] + 0.10, 2.10, "seen drug", ha="left", fontsize=SMALL - 0.5, color=NOTE, style="italic")
-    text(c1[0] + 0.18, 1.90, r"$z_c = f_\varphi(e_d,\ \log s)$", ha="left", fontsize=eq, color=C)
-    text(c1[0] + 0.10, 1.69, "unseen drug", ha="left", fontsize=SMALL - 0.5, color=NOTE, style="italic")
-    text(c1[0] + 0.18, 1.49, r"$z_c = \sum_{d'} w_{d'}\, z_{d',s}$", ha="left", fontsize=eq, color=C)
-    arrow(cx, 1.30, cx, 1.17)
-    coef = z["coef"]
-    row = coef[int(np.argmax(np.abs(coef).sum(1)))][None, :]
-    lim = np.percentile(np.abs(coef), 98)
-    sx0, sx1, sy0, sy1 = c1[0] + 0.14, c1[1] - 0.14, 1.02, 1.12
-    ax = axes(sx0, sy0, sx1, sy1)
-    ax.imshow(row, aspect="auto", cmap="RdBu_r", norm=TwoSlopeNorm(0, -lim, lim), interpolation="nearest")
-    for sp in ax.spines.values():
-        sp.set_visible(True); sp.set_linewidth(0.6); sp.set_edgecolor(C)
-    text(cx, 0.97, r"$z_c \in \mathbb{R}^k$", va="top", fontsize=eq, color=C)
-    text(cx, 0.46, "fitted to training mean shifts", fontsize=SMALL - 0.5, color=NOTE)
-    text(cx, 0.19, r"$f_\varphi(e_d, \log s)\ \approx\ V(\mu_c - \mu_0)$", va="baseline", fontsize=eq - 1)
+    cmap = "RdBu_r"
+    lim = lambda a: np.percentile(np.abs(a), 98)
+    delta, coef, basis = z["delta"], z["coef"], z["basis"]
+
+    def heat(x0, y0, x1, y1, a, edge="#595959", vmax=None):
+        ax_ = axes(x0, y0, x1, y1)
+        m = lim(a) if vmax is None else vmax
+        ax_.imshow(a, aspect="auto", cmap=cmap, norm=TwoSlopeNorm(0, -m, m), interpolation="nearest")
+        for sp in ax_.spines.values():
+            sp.set_visible(True); sp.set_linewidth(0.5); sp.set_edgecolor(edge)
+        return ax_
+
+    # seen drugs: the training mean shifts factor into top-k coordinates; f_phi is fitted to the rows
+    small = SMALL - 1
+    text(c1[0] + 0.02, 2.95, "seen drug: fit the top-$k$ factors of the", ha="left", fontsize=small, color=NOTE, style="italic")
+    text(c1[0] + 0.02, 2.83, "training mean-shift matrix", ha="left", fontsize=small, color=NOTE, style="italic")
+    fy0, fy1 = 2.30, 2.70
+    xd0, xd1 = c1[0] + 0.04, c1[0] + 0.50
+    xz0, xz1 = xd1 + 0.17, xd1 + 0.31
+    xv0, xv1 = xz1 + 0.13, c1[1] - 0.02
+    heat(xd0, fy0, xd1, fy1, delta)
+    text((xd1 + xz0) / 2, (fy0 + fy1) / 2, r"$\approx$", fontsize=BASE + 1)
+    axz = heat(xz0, fy0, xz1, fy1, coef)
+    i_row = int(np.argmax(np.abs(coef).sum(1)))
+    from matplotlib.patches import Rectangle
+    axz.add_patch(Rectangle((-0.5, i_row - 1.5), coef.shape[1], 3, fill=False, lw=0.9, edgecolor=C, clip_on=False))
+    text((xz1 + xv0) / 2, (fy0 + fy1) / 2, r"$\times$", fontsize=BASE)
+    vh = (fy1 - fy0) * coef.shape[1] / coef.shape[0]
+    heat(xv0, (fy0 + fy1 - vh) / 2, xv1, (fy0 + fy1 + vh) / 2, basis)
+    text((xd0 + xd1) / 2, fy0 - 0.03, "$\\Delta$: training\nmean shifts", va="top", fontsize=small - 0.5, linespacing=1.0)
+    text((xz0 + xz1) / 2, fy0 - 0.03, r"rows $z_c$", va="top", fontsize=small - 0.5, color=C)
+    text((xv0 + xv1) / 2, (fy0 + fy1 + vh) / 2 + 0.04, "top-$k$ $V$", va="bottom", fontsize=small - 0.5)
+    text(cx, 1.98, r"$z_c = f_\varphi(e_d, \log s)\ \approx\ V(\mu_c - \mu_0)$", fontsize=eq - 1.5, color=C)
+
+    # unseen drugs: a similarity-weighted pool of seen drugs' embeddings at the same dose
+    text(c1[0] + 0.02, 1.84, "unseen drug: pool seen drugs at dose $s$,", ha="left", fontsize=small, color=NOTE, style="italic")
+    text(c1[0] + 0.02, 1.72, "weighted by drug similarity", ha="left", fontsize=small, color=NOTE, style="italic")
+    rows = [int(r) for r in np.argsort(-np.abs(coef).sum(1))[[2, 6, 12]]]
+    w = np.array([0.6, 0.3, 0.1])
+    vmax = lim(coef)
+    bx0, bx1, bh = c1[0] + 0.30, c1[0] + 0.74, 0.07
+    ys = [1.52, 1.40, 1.28]
+    for yy, r, wi, lab in zip(ys, rows, w, ("1", "2", "3")):
+        heat(bx0, yy, bx1, yy + bh, coef[r][None, :], vmax=vmax)
+        text(bx0 - 0.03, yy + bh / 2, f"$w_{lab}{{=}}{wi:g}$", ha="right", fontsize=small - 0.5)
+    text(bx1 + 0.04, ys[1] + bh / 2, r"$\Sigma$", ha="left", fontsize=BASE)
+    arrow(bx1 + 0.15, ys[1] + bh / 2, bx1 + 0.24, ys[1] + bh / 2, lw=0.7, scale=5)
+    pooled = (w[:, None] * coef[rows]).sum(0)[None, :]
+    heat(bx1 + 0.26, ys[1], c1[1] - 0.02, ys[1] + bh, pooled, edge=C, vmax=vmax * 0.6)
+    text(bx0 - 0.02, ys[2] - 0.035, r"$z_{d',s}$ of seen drugs $d'$", ha="left", va="top", fontsize=small - 0.5)
+    text(cx, 1.03, r"$z_c = \sum_{d'} w_{d'}\, z_{d',s}$,  $w_{d'} \propto e^{\kappa(d,d')/\tau}$", fontsize=eq - 2.5, color=C)
+
+    # the embedding of either kind enters the velocity field
+    sx0, sx1, sy0, sy1 = c1[0] + 0.24, c1[1] - 0.24, 0.62, 0.71
+    arrow(cx, 0.90, cx, sy1 + 0.03)
+    row = coef[i_row][None, :]
+    heat(sx0, sy0, sx1, sy1, row, edge=C, vmax=vmax)
+    text(cx, sy0 - 0.04, r"$z_c \in \mathbb{R}^k$", va="top", fontsize=eq, color=C)
 
     # 2: conditional flow ------------------------------------------------------------------------
     cx2 = mid(c2)
-    ax = axes(c2[0] + 0.16, 1.20, c2[1] - 0.08, 2.42)
+    ax = axes(c2[0] + 0.16, 1.20, c2[1] - 0.08, 2.78)
     ax.scatter(z["Zc"][:, 0], z["Zc"][:, 1], s=1.6, color="#B5B5B5", lw=0, zorder=1, rasterized=True)
     ax.scatter(z["Zt"][:, 0], z["Zt"][:, 1], s=2.2, color=MEASURED, lw=0, zorder=2, rasterized=True)
     for p0, p1 in list(zip(z["p0"], z["p1"]))[:10]:
@@ -174,13 +222,15 @@ def draw_method(plt, fig, data: Path) -> None:
     for xv, lab, col in ((xc, "control\ncells $x_0$", "#6E6E6E"), (xt, "generated\ncells", MEASURED)):
         ax.text(xv, -0.02, lab, transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=SMALL - 0.5,
                 color=col, linespacing=1.0, clip_on=False)
-    arrow(sx1 + 0.03, (sy0 + sy1) / 2, c2[0] + 0.20, 1.62, color=C, lw=1.1, rad=0.28)   # z_c enters the flow
-    text(cx2, 0.46, "integrated from $t=0$ to $1$", fontsize=SMALL - 0.5, color=NOTE)
-    pieces(fig, cx2, 0.19, [(r"$\dot{x}_t = v_\theta(t,\ x_t,\ c,$", INK), (r"$z_c$", C), (r"$)$", INK)], eq - 1, gap_in=0.02)
+    spans = pieces(fig, cx2, 0.19, [(r"$\dot{x}_t = v_\theta(t,\ x_t,\ c,$", INK), (r"$z_c$", C), (r"$)$", INK)], eq - 1, gap_in=0.02)
+    zx = spans[1][0] + spans[1][1] / 2
+    text(zx - 0.10, 0.46, "integrated from $t=0$ to $1$", ha="right", fontsize=SMALL - 0.5, color=NOTE)
+    # z_c enters the velocity field: across, then straight down onto z_c in the equation
+    arrow(sx1 + 0.03, (sy0 + sy1) / 2, zx, 0.32, color=C, lw=1.1, conn="angle,angleA=0,angleB=90,rad=6")
 
     # 3: training loss ---------------------------------------------------------------------------
     cx3 = mid(c3)
-    ax = axes(c3[0] + 0.20, 1.50, c3[1] - 0.04, 2.42)
+    ax = axes(c3[0] + 0.20, 1.55, c3[1] - 0.04, 2.78)
     u = z["p1"] - z["p0"]
     for v in u:
         ax.annotate("", xy=v, xytext=(0, 0), zorder=2,
@@ -194,7 +244,7 @@ def draw_method(plt, fig, data: Path) -> None:
     ax.set_ylim(min(u[:, 1].min(), 0) - pad, max(u[:, 1].max(), 0) + pad)
     text(cx3, 1.33, "per-cell targets $x_1 - x_0$", fontsize=SMALL - 0.5, color="#6E6E6E")
     text(cx3, 1.17, "average over condition $c$", fontsize=SMALL - 0.5, color=C)
-    arrow(c2[1] - 0.04, 1.95, c3[0] + 0.14, 1.95)
+    arrow(c2[1] - 0.04, 2.10, c3[0] + 0.14, 2.10)
     text(cx3, 0.46, r"$\bar{r}_c$: residual averaged over $c$", fontsize=SMALL - 0.5, color=NOTE)
     pieces(fig, cx3, 0.19, [(r"$\mathcal{L}\ =\ \mathcal{L}_{\mathrm{FM}}\ +\ \lambda$", INK), (r"$\Vert\bar{r}_c\Vert^2$", C)], eq - 1)
 
@@ -205,7 +255,7 @@ def fig_teaser(plt, data: Path, out: Path) -> None:
     draw_method(plt, fig, data)
     panel_label(fig, 0.0, 0.995, "a")
     panel_label(fig, 2.60 / TEXT_W, 0.995, "b")
-    fig.text(*frac(1.40, 2.93), "Pilot study on held-out doses:\nexisting generators", ha="center", va="top", fontsize=BASE,
+    fig.text(*frac(1.40, HEAD_Y), "Pilot study on held-out doses:\nexisting generators vs. a trivial baseline", ha="center", va="top", fontsize=BASE,
              fontweight="bold", linespacing=1.05)
     save(plt, fig, out, "fig1_teaser")
 
