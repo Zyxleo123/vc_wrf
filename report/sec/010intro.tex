@@ -17,7 +17,7 @@ Single-cell screens record how individual cells change under a drug, but only a 
 
 \noindent\textbf{Contributions.}
 \begin{itemize}[nosep]
-    \item The \textbf{condition response embedding}: a low-dimensional prediction of the mean expression shift of a condition, fitted on training-condition averages and used as an input of the flow. For a seen drug it is computed from a learned drug code and the dose; for an unseen drug it is a similarity-weighted average over the embeddings of seen drugs.
+    \item The \textbf{condition response embedding}: a low-dimensional prediction of the mean expression shift of a condition, fitted on training-condition averages and used as an input of the flow. For a seen drug it is computed from a learned drug code and the dose; for an unseen drug it combines a similarity-weighted average over the embeddings of seen drugs with a ridge regression on a drug descriptor.
     \item \textbf{Grouped velocity matching}: a loss term on the average flow-matching residual of each condition, which requires no simulation of the flow.
     \item An evaluation on held-out doses and unseen drugs of sci-Plex~3 and Tahoe-100M~\cite{zhang2025tahoe}, reported in raw metric values against CellFlow, chemCPA, DOLORIS and learning-free methods. The median dose gain rises to 0.85, and the model has the lowest error among generators on most metrics in each setting. We also report the metrics on which it does not, which are concentrated on the most differentially expressed genes.
 \end{itemize}

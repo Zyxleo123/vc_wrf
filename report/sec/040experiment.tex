@@ -19,7 +19,7 @@
     \label{tab:data}
 \end{table}
 
-\noindent\textbf{Methods.} \textbf{Ours} is the CellFlow architecture with the condition response embedding and grouped velocity matching. On the two benchmarks with unseen drugs, the embedding follows Eq.~\ref{eq:unseen}, and leave-one-drug-out validation selects the annotated pathway as the descriptor on sci-Plex~3 and structural descriptors on Tahoe-100M; because the baselines do not receive the pathway annotation, a variant restricted to structural descriptors is reported as well. \textbf{CellFlow}, \textbf{chemCPA} and \textbf{DOLORIS} are retrained on each split with their published recipes. Three rows are learning-free methods that involve no training: the \emph{adjacent-dose mixture}, \emph{vehicle cells} of the same cell line, which correspond to predicting no drug effect, and \emph{trainMean}~\cite{wei2025scperturbench}, which samples cells around a training mean with the spread of control cells.
+\noindent\textbf{Compared methods and references.} \textbf{Ours} is the CellFlow architecture with the condition response embedding and grouped velocity matching. On the two benchmarks with unseen drugs, the embedding follows Section~\ref{sec:unseen}, and leave-one-drug-out validation selects the annotated pathway as the descriptor on sci-Plex~3 and structural descriptors on Tahoe-100M; because the baselines do not receive the pathway annotation, a variant restricted to structural descriptors is reported as well. \textbf{CellFlow}, \textbf{chemCPA} and \textbf{DOLORIS} are retrained on each split with their published recipes. Three rows are learning-free methods that involve no training: the \emph{adjacent-dose mixture}, \emph{vehicle cells} of the same cell line, which correspond to predicting no drug effect, and \emph{trainMean}~\cite{wei2025scperturbench}, which samples cells around a training mean with the spread of control cells.
 
 \noindent\textbf{Metrics and protocol.} All metrics are errors averaged over conditions: MMD$^2$~\cite{gretton2012kernel} in a fixed PCA space and, following DOLORIS, the RMSE of the mean, the energy distance~\cite{szekely2013energy} and the per-gene earth mover's distance (EMD), each on all genes and on the top-20 and top-40 differentially expressed (DE) genes. On the HDAC panel we add the RMSE on the 50 most-changed genes and on 97 proliferation genes. Each trained method uses three seeds with checkpoints selected on validation error, and intervals are 95\% bootstrap intervals of paired differences over conditions. On the two benchmarks that generate 100 cells per condition, the cells of Ours pass through a calibration step that reads vehicle cells only, and the tables also list Ours without it. Appendix~\ref{sec:details} gives further details of the protocol.
 
@@ -33,7 +33,7 @@
     \label{fig:dose}
 \end{figure}
 
-\noindent\textbf{Dose gain.} The median dose gain over the nine validation drugs rises to 0.85 for Ours, from 0.50 for CellFlow and 0.34 for chemCPA, and the gain of Ours is the highest of the three on each of the nine drugs (Figure~\ref{fig:dose}a). For Givinostat (Figure~\ref{fig:dose}b), whose measured response rises from 1.4 at 1\,$\mu$M to 11.5 at 10\,$\mu$M, the generated response at 10\,$\mu$M reaches 10.6 for Ours, 7.3 for CellFlow and 3.7 for chemCPA. Because the validation drugs were also used for model selection, the gain of Ours is likely optimistic.
+\noindent\textbf{Dose gain on the validation drugs.} The median dose gain over the nine validation drugs rises to 0.85 for Ours, from 0.50 for CellFlow and 0.34 for chemCPA, and the gain of Ours is the highest of the three on each of the nine drugs (Figure~\ref{fig:dose}a). For Givinostat (Figure~\ref{fig:dose}b), whose measured response rises from 1.4 at 1\,$\mu$M to 11.5 at 10\,$\mu$M, the generated response at 10\,$\mu$M reaches 10.6 for Ours, 7.3 for CellFlow and 3.7 for chemCPA. Because the validation drugs were also used for model selection, the gain of Ours is likely optimistic.
 
 \begin{table}[htb]
     \centering
@@ -42,7 +42,7 @@
     \label{tab:dose_sciplex}
 \end{table}
 
-\noindent\textbf{Test doses of the HDAC panel.} On the 17 held-out test doses (Table~\ref{tab:dose_sciplex}), the error of Ours is lower than that of CellFlow on all twelve metrics and lower than that of chemCPA on eleven, and among the generators it is the lowest on seven, while DOLORIS has the lowest error on the four remaining DE-gene metrics. Relative to the adjacent-dose mixture, the mean error of Ours is lower on four metrics (MMD$^2$ 0.0115 against 0.0170), although only the difference in the all-gene E-distance has an interval that excludes zero, and the mixture retains the lower error on the DE-gene and proliferation metrics. The mean error of each of the three baselines is above that of the mixture on every metric.
+\noindent\textbf{Errors at the test doses of the HDAC panel.} On the 17 held-out test doses (Table~\ref{tab:dose_sciplex}), the error of Ours is lower than that of CellFlow on all twelve metrics and lower than that of chemCPA on eleven, and among the generators it is the lowest on seven, while DOLORIS has the lowest error on the four remaining DE-gene metrics. Relative to the adjacent-dose mixture, the mean error of Ours is lower on four metrics (MMD$^2$ 0.0115 against 0.0170), although only the difference in the all-gene E-distance has an interval that excludes zero, and the mixture retains the lower error on the DE-gene and proliferation metrics. The mean error of each of the three baselines is above that of the mixture on every metric.
 
 \begin{table}[htb]
     \centering
@@ -51,7 +51,7 @@
     \label{tab:dose_tahoe}
 \end{table}
 
-\noindent\textbf{Held-out doses of Tahoe-100M.} On the second data set (Table~\ref{tab:dose_tahoe}), Ours has the lowest error among the generators on all ten metrics, and on eight of them without calibration. trainMean, which in this setting uses the measured means of the same drug at its two training doses, has a lower RMSE and E-distance than Ours on the DE genes (a top-20 RMSE of 0.190 against 0.230), while its EMD and MMD$^2$ are several times higher because its cells do not follow the measured distribution.
+\noindent\textbf{Errors at the held-out doses of Tahoe-100M.} On the second data set (Table~\ref{tab:dose_tahoe}), Ours has the lowest error among the generators on all ten metrics, and on eight of them without calibration. trainMean, which in this setting uses the measured means of the same drug at its two training doses, has a lower RMSE and E-distance than Ours on the DE genes (a top-20 RMSE of 0.190 against 0.230), while its EMD and MMD$^2$ are several times higher because its cells do not follow the measured distribution.
 
 \subsection{Unseen drugs}
 \label{sec:drug}
@@ -63,7 +63,7 @@
     \label{tab:drug_sciplex}
 \end{table}
 
-\noindent\textbf{sci-Plex~3.} On the nine unseen drugs (Table~\ref{tab:drug_sciplex}), Ours has the lowest error among the models retrained here on all ten metrics, and so do the uncalibrated and the structure-only variants, so that the ranking depends neither on calibration nor on the pathway annotation. Against the published DOLORIS row, the error of Ours is lower on seven of nine metrics. On the top-20 DE genes, however, its RMSE of 0.154 remains closer to that of vehicle cells (0.191) than to that of a replicate well (0.089), so that most of the measured response on these genes is not reproduced by any of the models.
+\noindent\textbf{Errors on the unseen drugs of sci-Plex~3.} On the nine unseen drugs (Table~\ref{tab:drug_sciplex}), Ours has the lowest error among the models retrained here on all ten metrics, and so do the uncalibrated and the structure-only variants, so that the ranking depends neither on calibration nor on the pathway annotation. Against the published DOLORIS row, the error of Ours is lower on seven of nine metrics. On the top-20 DE genes, however, its RMSE of 0.154 remains closer to that of vehicle cells (0.191) than to that of a replicate well (0.089), so that most of the measured response on these genes is not reproduced by any of the models.
 
 \begin{table}[htb]
     \centering
@@ -72,7 +72,7 @@
     \label{tab:drug_tahoe}
 \end{table}
 
-\noindent\textbf{Tahoe-100M.} On the 38 unseen drugs (Table~\ref{tab:drug_tahoe}), Ours has the lowest error among the generators on seven of ten metrics, while CellFlow has a lower RMSE on the top-20 and top-40 DE genes (0.326 against 0.344 on the top 20) and chemCPA a marginally lower top-20 E-distance. The all-gene results on this data set depend largely on calibration: without it, the all-gene RMSE of Ours is 0.087, against 0.074 for CellFlow. On the split of the standard sci-Plex~3 benchmark that withholds a random 30\% of drug--dose--cell-line combinations, Ours has the lowest error among the retrained models on all ten metrics (Appendix, Table~\ref{tab:combo_sciplex}).
+\noindent\textbf{Errors on the unseen drugs of Tahoe-100M.} On the 38 unseen drugs (Table~\ref{tab:drug_tahoe}), Ours has the lowest error among the generators on seven of ten metrics, while CellFlow has a lower RMSE on the top-20 and top-40 DE genes (0.326 against 0.344 on the top 20) and chemCPA a marginally lower top-20 E-distance. The all-gene results on this data set depend largely on calibration: without it, the all-gene RMSE of Ours is 0.087, against 0.074 for CellFlow. On the split of the standard sci-Plex~3 benchmark that withholds a random 30\% of drug--dose--cell-line combinations, Ours has the lowest error among the retrained models on all ten metrics (Appendix, Table~\ref{tab:combo_sciplex}).
 
 \subsection{Case study: predicted mean shifts}
 \label{sec:meancase}
@@ -93,6 +93,6 @@ Because each coordinate of the embedding multiplies a fixed gene direction, the 
     \label{tab:meancase}
 \end{table}
 
-\noindent\textbf{Held-out doses.} In the two test conditions of Figure~\ref{fig:embedding}b, the shifts reconstructed from the embedding follow the measured distribution over genes, whereas interpolation between the neighbouring doses yields an excess of large shifts for CUDC-101 at 1\,$\mu$M. Over the 17 test conditions (Table~\ref{tab:meancase}), the all-gene RMSE of $\hat\mu_c$ is 0.045 against 0.055 for interpolation, lower in 16 conditions, and the norm of the reconstructed shift is close to the measured one (median ratio 0.97).
+\noindent\textbf{Reconstructed mean shifts at held-out doses.} In the two test conditions of Figure~\ref{fig:embedding}b, the shifts reconstructed from the embedding follow the measured distribution over genes, whereas interpolation between the neighbouring doses yields an excess of large shifts for CUDC-101 at 1\,$\mu$M. Over the 17 test conditions (Table~\ref{tab:meancase}), the all-gene RMSE of $\hat\mu_c$ is 0.045 against 0.055 for interpolation, lower in 16 conditions, and the norm of the reconstructed shift is close to the measured one (median ratio 0.97).
 
-\noindent\textbf{Unseen drugs.} On the nine unseen drugs (Figure~\ref{fig:meancase}), the reference is the average of the measured shifts of all training drugs in the same cell line at the same dose, which uses no information about the drug. The median gene-wise correlation with the measured shift is 0.55 for the embedding against 0.43 for this average, higher in 94 of the 108 conditions, but the reconstructed shifts are much narrower than the measured ones, with a median norm of 0.18 times the measured norm. The similarity weights therefore improve the direction of the predicted shift over the average of seen drugs, but not its size.
+\noindent\textbf{Reconstructed mean shifts for unseen drugs.} On the nine unseen drugs (Figure~\ref{fig:meancase}), the reference is the average of the measured shifts of all training drugs in the same cell line at the same dose, which uses no information about the drug. The median gene-wise correlation with the measured shift is 0.55 for the embedding against 0.43 for this average, higher in 94 of the 108 conditions, but the reconstructed shifts are much narrower than the measured ones, with a median norm of 0.18 times the measured norm. The predicted shift is therefore closer in direction to the measured one than the average of seen drugs, but not closer in size.

@@ -124,7 +124,9 @@ def draw_method(plt, fig, data: Path) -> None:
     from matplotlib.patches import FancyArrowPatch
     z = np.load(data / "method.npz")
     C = OURS
-    eq = BASE + 1
+    eq = BASE + 2
+    cell_arrow = dict(arrowstyle="-|>,head_width=0.12,head_length=0.28", lw=0.45, color="#4D4D4D", alpha=0.9)
+    n_pairs = 10   # the same cell pairs are drawn in the flow and in the grouped term
     c1, c2, c3 = (2.72, 4.10), (4.10, 5.24), (5.24, 6.48)
     mid = lambda c: (c[0] + c[1]) / 2
 
@@ -182,7 +184,7 @@ def draw_method(plt, fig, data: Path) -> None:
     text((xd0 + xd1) / 2, fy0 - 0.03, "$\\Delta$: training\nmean shifts", va="top", fontsize=small - 0.5, linespacing=1.0)
     text((xz0 + xz1) / 2, fy0 - 0.03, r"rows $z_c$", va="top", fontsize=small - 0.5, color=C)
     text((xv0 + xv1) / 2, (fy0 + fy1 + vh) / 2 + 0.04, "top-$k$ $V$", va="bottom", fontsize=small - 0.5)
-    text(cx, 1.98, r"$z_c = f_\varphi(e_d, \log s)\ \approx\ V(\mu_c - \mu_0)$", fontsize=eq - 1.5, color=C)
+    text(cx, 1.98, r"$z_c = f_\varphi(e_d, \log s) \approx V(\mu_c - \mu_0)$", fontsize=eq - 2, color=C)
 
     # unseen drugs: a similarity-weighted pool of seen drugs' embeddings at the same dose
     text(c1[0] + 0.02, 1.84, "unseen drug: pool seen drugs at dose $s$,", ha="left", fontsize=small, color=NOTE, style="italic")
@@ -200,53 +202,49 @@ def draw_method(plt, fig, data: Path) -> None:
     pooled = (w[:, None] * coef[rows]).sum(0)[None, :]
     heat(bx1 + 0.26, ys[1], c1[1] - 0.02, ys[1] + bh, pooled, edge=C, vmax=vmax * 0.6)
     text(bx0 - 0.02, ys[2] - 0.035, r"$z_{d',s}$ of seen drugs $d'$", ha="left", va="top", fontsize=small - 0.5)
-    text(cx, 1.03, r"$z_c = \sum_{d'} w_{d'}\, z_{d',s}$,  $w_{d'} \propto e^{\kappa(d,d')/\tau}$", fontsize=eq - 2.5, color=C)
+    text(cx, 1.03, r"$z_c = \sum_{d'} w_{d'} z_{d',s}$, $w_{d'} \propto e^{\kappa(d,d')/\tau}$", fontsize=eq - 2.5, color=C)
 
     # the embedding of either kind enters the velocity field
     sx0, sx1, sy0, sy1 = c1[0] + 0.24, c1[1] - 0.24, 0.62, 0.71
     arrow(cx, 0.90, cx, sy1 + 0.03)
     row = coef[i_row][None, :]
     heat(sx0, sy0, sx1, sy1, row, edge=C, vmax=vmax)
-    text(cx, sy0 - 0.04, r"$z_c \in \mathbb{R}^k$", va="top", fontsize=eq, color=C)
+    text(cx, sy0 - 0.04, r"$z_c \in \mathbb{R}^k$", va="top", fontsize=eq - 1, color=C)
 
     # 2: conditional flow ------------------------------------------------------------------------
     cx2 = mid(c2)
     ax = axes(c2[0] + 0.16, 1.20, c2[1] - 0.08, 2.78)
     ax.scatter(z["Zc"][:, 0], z["Zc"][:, 1], s=1.6, color="#B5B5B5", lw=0, zorder=1, rasterized=True)
     ax.scatter(z["Zt"][:, 0], z["Zt"][:, 1], s=2.2, color=MEASURED, lw=0, zorder=2, rasterized=True)
-    for p0, p1 in list(zip(z["p0"], z["p1"]))[:10]:
-        ax.annotate("", xy=p1, xytext=p0, zorder=3,
-                    arrowprops=dict(arrowstyle="-|>,head_width=0.12,head_length=0.28", lw=0.45, color="#4D4D4D",
-                                    alpha=0.9, shrinkA=0, shrinkB=0.5))
+    for p0, p1 in list(zip(z["p0"], z["p1"]))[:n_pairs]:
+        ax.annotate("", xy=p1, xytext=p0, zorder=3, arrowprops=dict(**cell_arrow, shrinkA=0, shrinkB=0.5))
     xc, xt = np.median(z["Zc"][:, 0]), np.median(z["Zt"][:, 0])
     for xv, lab, col in ((xc, "control\ncells $x_0$", "#6E6E6E"), (xt, "generated\ncells", MEASURED)):
         ax.text(xv, -0.02, lab, transform=ax.get_xaxis_transform(), ha="center", va="top", fontsize=SMALL - 0.5,
                 color=col, linespacing=1.0, clip_on=False)
-    spans = pieces(fig, cx2, 0.19, [(r"$\dot{x}_t = v_\theta(t,\ x_t,\ c,$", INK), (r"$z_c$", C), (r"$)$", INK)], eq - 1, gap_in=0.02)
+    spans = pieces(fig, cx2, 0.19, [(r"$\dot{x}_t = v_\theta(t, x_t, c,$", INK), (r"$z_c$", C), (r"$)$", INK)], eq - 1.5, gap_in=0.015)
     zx = spans[1][0] + spans[1][1] / 2
-    text(zx - 0.10, 0.46, "integrated from $t=0$ to $1$", ha="right", fontsize=SMALL - 0.5, color=NOTE)
+    text(cx2, 0.86, "target = straight-path velocity", fontsize=SMALL - 0.5, color=NOTE)
     # z_c enters the velocity field: across, then straight down onto z_c in the equation
     arrow(sx1 + 0.03, (sy0 + sy1) / 2, zx, 0.32, color=C, lw=1.1, conn="angle,angleA=0,angleB=90,rad=6")
 
     # 3: training loss ---------------------------------------------------------------------------
     cx3 = mid(c3)
     ax = axes(c3[0] + 0.20, 1.55, c3[1] - 0.04, 2.78)
-    u = z["p1"] - z["p0"]
+    u = (z["p1"] - z["p0"])[:n_pairs]
     for v in u:
-        ax.annotate("", xy=v, xytext=(0, 0), zorder=2,
-                    arrowprops=dict(arrowstyle="-|>,head_width=0.1,head_length=0.25", lw=0.45, color="#9A9A9A",
-                                    shrinkA=0, shrinkB=0))
+        ax.annotate("", xy=v, xytext=(0, 0), zorder=2, arrowprops=dict(**cell_arrow, shrinkA=0, shrinkB=0.5))
     um = u.mean(0)
     ax.annotate("", xy=um, xytext=(0, 0), zorder=4,
                 arrowprops=dict(arrowstyle="-|>,head_width=0.22,head_length=0.45", lw=1.8, color=C, shrinkA=0, shrinkB=0))
     pad = 0.06 * np.abs(u).max()
     ax.set_xlim(min(u[:, 0].min(), 0) - pad, max(u[:, 0].max(), 0) + pad)
     ax.set_ylim(min(u[:, 1].min(), 0) - pad, max(u[:, 1].max(), 0) + pad)
-    text(cx3, 1.33, "per-cell targets $x_1 - x_0$", fontsize=SMALL - 0.5, color="#6E6E6E")
-    text(cx3, 1.17, "average over condition $c$", fontsize=SMALL - 0.5, color=C)
+    text(cx3, 1.33, "target = average straight-path", fontsize=SMALL - 0.5, color=C)
+    text(cx3, 1.21, "velocity over condition $c$", fontsize=SMALL - 0.5, color=C)
     arrow(c2[1] - 0.04, 2.10, c3[0] + 0.14, 2.10)
-    text(cx3, 0.46, r"$\bar{r}_c$: residual averaged over $c$", fontsize=SMALL - 0.5, color=NOTE)
-    pieces(fig, cx3, 0.19, [(r"$\mathcal{L}\ =\ \mathcal{L}_{\mathrm{FM}}\ +\ \lambda$", INK), (r"$\Vert\bar{r}_c\Vert^2$", C)], eq - 1)
+    text(cx3, 0.44, r"$\bar{r}_c = \frac{1}{n}\sum_{i \in c} \left(v_\theta - (x_1 - x_0)\right)_i$", fontsize=eq - 2, color=C)
+    pieces(fig, cx3, 0.19, [(r"$\mathcal{L} = \mathcal{L}_{\mathrm{FM}} + \lambda$", INK), (r"$\Vert\bar{r}_c\Vert^2$", C)], eq - 1.5)
 
 
 def fig_teaser(plt, data: Path, out: Path) -> None:
