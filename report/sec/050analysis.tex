@@ -3,7 +3,7 @@
 
 Averages over conditions do not reveal whether the shape of a generated population is plausible, so Figure~\ref{fig:cases} displays whole distributions for one condition of each setting. Both conditions were selected by a rule fixed in advance: among the stronger half of the measured responses, the condition with the largest ratio between the Wasserstein-1 distance of the closest baseline and that of Ours, where distances are measured to the measured cells along a single axis. They are therefore best cases by construction, and the counts below indicate how representative they are.
 
-\begin{figure}[htb]
+\begin{figure}[!htbp]
     \centering
     \includegraphics[width=\linewidth]{fig/fig4_cases.pdf}
     \caption{Generated and measured populations in two best-case conditions (selection rule in the text). Density of cells along one axis, with the vehicle mean at 0; the legend gives the Wasserstein-1 distance $W_1$ of each generated population to the measured cells along that axis, three seeds pooled. \textbf{(a)} Held-out dose: CUDC-907 at 100\,nM on the sci-Plex~3 HDAC panel, along the first principal component of all cells. \textbf{(b)} Unseen drug: Tanespimycin at 10\,$\mu$M in K562 on the standard sci-Plex~3 benchmark, along the first principal component of the training drugs' mean shifts.}

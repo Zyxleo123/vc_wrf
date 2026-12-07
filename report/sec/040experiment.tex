@@ -32,7 +32,7 @@
 \subsection{Held-out doses}
 \label{sec:dose}
 
-\begin{figure}[htb]
+\begin{figure}[!htbp]
     \centering
     \includegraphics[width=\linewidth]{fig/fig3_dose.pdf}
     \caption{Dose response on the nine validation drugs of the sci-Plex~3 HDAC panel. \textbf{(a)} Dose gain per drug; each mark is one drug and the bar and number give the median. The top row compares one measured replicate well with the other. \textbf{(b)} Givinostat, the drug at the median of the baselines' gain, so that the result of Ours played no part in its selection: mean response on its 50 most-changed genes at seven doses (line: mean of three seeds; band: range over seeds). The open circle marks the held-out dose.}
@@ -93,7 +93,7 @@ Because each coordinate of the condition response embedding multiplies a fixed g
 
 \noindent\textbf{Held-out doses.} Figure~\ref{fig:embedding}b displays two test conditions of the HDAC panel. The shifts reconstructed from the embedding follow the measured distribution over genes, while interpolation between the neighbouring doses yields an excess of large shifts for CUDC-101 at 1\,$\mu$M. Over the 17 test conditions (Table~\ref{tab:meancase}), the all-gene RMSE of $\hat\mu_c$ is 0.045 against 0.055 for interpolation, lower in 16 conditions, the median gene-wise correlation with the measured shift is 0.62 against 0.57, and the norm of the reconstructed shift is close to the measured one (median ratio 0.97).
 
-\begin{figure}[htb]
+\begin{figure}[!htbp]
     \centering
     \includegraphics[width=0.6\linewidth]{fig/case_unseen_shifts.pdf}
     \caption{Case study at two unseen-drug conditions of the standard sci-Plex~3 benchmark, selected by the norm of the measured shift (median and upper quartile over the 108 conditions of the nine unseen drugs): distribution over genes of the mean shift from vehicle, as measured, as reconstructed from the embedding of Eq.~\ref{eq:unseen} ($V^\top z_c$), and as the average of the measured shifts of all training drugs in the same cell line at the same dose.}

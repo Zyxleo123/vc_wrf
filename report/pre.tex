@@ -12,3 +12,14 @@
 \newcommand{\ourmodel}{YourModel\xspace}
 \newcommand{\ourbaseline}{YourBaseline\xspace}
 
+
+% Float placement: keep figures near the text that refers to them.
+% The defaults forbid a top float taller than 0.7\textheight, so the full-width
+% teaser could never be placed and every later figure queued behind it.
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
